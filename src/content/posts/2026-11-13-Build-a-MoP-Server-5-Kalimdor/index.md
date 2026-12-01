@@ -7,7 +7,7 @@ tags:
   - "私服"
   - "魔兽世界"
   - "Docker"
-description: "熊猫人服务器卡利姆多的任务修复：黑海岸、灰谷。"
+description: "熊猫人服务器卡利姆多的任务修复：黑海岸、灰谷、贫瘠之地。"
 ---
 
 这是《建造自己的魔兽世界（熊猫人之谜）》系列的第五篇。
@@ -240,3 +240,104 @@ Thunder Peak（区域 4690）的 Sabina Pilgrim（34283）是 13877 Go With The 
 - 给 Bunny 加 SmartAI：被 63578 打中就给施法者一次计数，然后这扇门和 Bunny 一起消失，2 分钟后重刷。
 
 条件和脚本已经热加载，Bunny 的 AIName 经同意重启后生效。还没在游戏里验证。
+
+## 第三章　贫瘠之地
+
+这一章是玩家（狼人猎人）在南贫瘠之地做联盟任务时报告或查出来的问题，最后一节是北贫瘠之地棘齿城的一个任务。八节都已在游戏里实测通过。
+
+### 3.1 Running the Gauntlet / Breaking the Siege：刷新点翻倍
+
+**任务：** Honor's Stand 一带的两个联盟任务：24862 Running the Gauntlet（杀 8 个 Hunter Hill Scout，37170）、24863 Breaking the Siege（捡 10 个 Stonetalon Supplies 箱子，物体 202136）。
+
+**情况：** 不是坏的，但刷得太少：侦察兵 32 个分在三片区域，箱子全地图正好 10 个（任务就要 10 个），都是 120 秒刷新，做任务大部分时间在等刷新。
+
+**修法（用户决定）：** 两种都翻倍：侦察兵 32 → 64，箱子 10 → 20。每个原有点旁边 6–10 码加一个，高度用导航网格按旁边那个的高度去贴（废墟里的楼板也能贴准），poscheck 检查；箱子另外用 vmapcheck 往上探，确认没有桌面或楼板压着。新工具 `tools/double_spawns.py`。文件 `sql-custom/2026_11_27_12_barrens_gauntlet_siege_double.sql`，备份 `backup/barrens_scouts_supplies_20261127.tsv`。已重启生效，游戏里实测通过（两个任务都做完了）。
+
+### 3.2 Silencing Rageroar：Karga Rageroar 打不了
+
+**任务：** 24956 Silencing Rageroar（Tolliver Houndstooth 给），要杀 4 个 Rageroar Lieutenant，再从 Karga Rageroar（38663）身上拿 Rageroar's Helm。
+
+**情况：** 玩家（猎人）报告 Karga 无法攻击。SFDB 的脚本是这样设计的：Karga 和旁边的 Hexmaster Bastoon（38826）一开始都免疫、不能打；有敌对单位走到 Bastoon **5 码**以内，他才说话并开打；Bastoon 死的时候给 **40 码**内的 Karga 发信号，Karga 才变成可以攻击。问题有两个：远程职业站在 30 多码外，两个人都显示不能打，游戏里没有任何提示要贴到 5 码；猎人把 Bastoon 风筝出 40 码以外打死，Karga 收不到信号，就一直免疫（要等 Bastoon 5 分钟后刷新才能重来）。
+
+**修法：** 唤醒距离 5 → 20 码（差不多是正常的仇恨距离，走上营地就会触发）；Bastoon 发给 Karga 的所有信号距离 40 → 200 码（全地图只有一个 Karga）。打法和难度没改。文件 `sql-custom/2026_11_28_01_silencing_rageroar.sql`，备份 `backup/silencing_rageroar_sai_20261128.tsv`。已热加载（`reload smart_scripts`），营地那一格地图卸载、重新加载后生效，不用重启。游戏里实测通过（Karga 能打了，头盔也拿到了）。
+
+### 3.3 Lifting the Siege：一半投石车是隐形的
+
+**任务：** 24948 Lifting the Siege（Thomas Paxton 给），用 Paxton's Torch 烧 3 个 Rageroar Catapult（38818）和 1 个 Rageroar Blade Thrower（38820）。
+
+**情况：** 火炬的脚本只认 15 码内的投石车、25 码内的刀刃投掷器，范围内没有目标就扔到自己身上，不计数。这部分是正常的。真正的 bug 是这两种器械的模板里，第一个模型是隐形的标记模型 328，第二个才是真模型（11686 / 20024）。我们的核心每次刷新随机挑一个，所以大约一半刷成隐形，看不见也找不到。TrinityCore 里 328 的概率是 0。
+
+**修法：** 模板只留真模型。文件 `sql-custom/2026_11_28_02_lifting_the_siege_models.sql`，备份 `backup/lifting_the_siege_models_20261128.tsv`。已重启生效，游戏里实测通过。
+
+### 3.4 A Line in the Dirt：点了旗子不计数
+
+**任务：** 25045 A Line in the Dirt（联盟，General Hawthorne 给）：在 Fields of Blood 占领一个中立山头（点灰旗），再顶住部落的反攻。两个目标：Capture Point Kill Credit Alliance（39029）和 Capture Point Defend Credit Alliance（39030）。
+
+**情况：** 三个山头上的 Field Banner（201743/201781/201810）点了之后会施放 Flag Capture（70263/70365/70506），这个法术只有一个脚本效果，SFDB 和 TDB 都没有处理。所以旗子消失了，但什么也不发生。原本应该接着施放 Validation（73301/73328/73329，给占领计数并引来反攻）和 Alliance Defense Credit（73310），这条链也没有任何数据。
+
+**修法（最小恢复，只做联盟版）：**
+- 旗子加物体 SAI：有任务的玩家点旗，直接给占领计数，然后通知这个山头的标记兔子 Fields of Blood Capture Point Bunny（37669，每个山头一只，正好在旗子位置）。
+- 兔子按刷新点单独写 SAI：第一波召唤 3 个 Horde Field Defender（37659，32 级），在旗子周围 18 码，高度按地图文件贴地；20 秒后第二波再来 2 个。每死一个计一次，5 个都死了，给 60 码内的玩家防守计数，然后复位。开始后 180 秒也会自动复位，防止玩家死了以后这个山头卡住。召唤出来的怪 180 秒后自己消失。
+- Horde Field Defender 加 SAI：被召唤出来就攻击最近的玩家，死的时候通知兔子。它原本唯一的固定刷新点离每个山头都有 150 码以上，不受影响。
+
+部落版 24546 没有改。文件 `sql-custom/2026_11_28_03_a_line_in_the_dirt.sql`，备份 `backup/a_line_in_the_dirt_20261128.tsv`。已重启生效，游戏里实测通过（占领和防守都计数）。
+
+### 3.5 Clap 'Em In Irons：逃兵不能对话，手铐提示 "You can't do that yet"
+
+**任务：** 25057 Clap 'Em In Irons（联盟，General Hawthorne 给）：去 Taurajo 废墟跟 Taurajo Looter 对话、逮捕他们，用 Northwatch Manacles 制服 5 个受伤的逃兵（计数目标 Arrested Taurajo Looter Credit，39050）。
+
+**情况：** Taurajo Looter（37743，24 个刷新点）阵营是 1077，对联盟友好，但没有对话标志、对话菜单，也没有 AI，所以不能对话也不能打。手铐的法术 73387 是一个没有处理的空效果，而且要求目标处于 35% 血以下的状态（aura state 13）。逃兵永远是满血，所以客户端一直提示 "You can't do that yet"。TDB 里也只有对话标志，没有菜单和逮捕脚本。
+
+**修法：**
+- 给逃兵加对话菜单（自定义 9100007），选项 "You're under arrest!"，只有接了任务才显示。
+- 选了以后逃兵翻脸（阵营改成 7 中立，这样附近的部落 Barrens Guard 不会插手），喊一句话，然后攻击玩家。
+- 打到 35% 以下用手铐：计一次，他投降，2 秒后消失（120 秒后重生）。脱战会恢复成友好。
+- 实测发现攻击力高的角色会直接秒杀逃兵，来不及用手铐。所以逮捕时再给他加一条“不死血线”（SAI 设置 10% 血量无敌），血量最多掉到 10%，只能用手铐制服。
+- 战斗技能和闲聊台词照搬 TDB。
+
+文件 `sql-custom/2026_11_28_04_clap_em_in_irons.sql`，备份 `backup/clap_em_in_irons_20261128.tsv`。已重启生效，游戏里实测通过。
+
+### 3.6 ...And Bury the Rest：矿洞里的炸药点不了
+
+**任务：** 25183 ...And Bury the Rest（联盟，General Twinbraid 给）：进 Frazzlecraz Motherlode 矿洞，给 6 堆 Frazzlecraz Explosives 装上引信（计数目标 Frazzlecraz Explosive Kill Credit，39315），然后到矿洞口按 Big Nasty Plunger 交任务。
+
+**情况：** 炸药堆（物体 202596）在数据库里是"门"类型（type 0，默认打开，没有锁），还带"不消失"标志，没有任何脚本。客户端不会让人点门，而且整个库里也没有任何东西会给 39315 计数（没有对应法术，SFDB 和 TDB 都一样）。它的施法条文字是 "Arming"，说明原本应该是一个能点、有读条的物体。另外每个位置都叠了两到三份一模一样的刷新点（共 40 个），一堆炸药可以重复点三次。
+
+**修法：**
+- 炸药改成可交互物体（goober），照着同样显示 "Arming" 的 Detonator Charge（197344）用锁 1691，有读条；只有任务进行中才能点。
+- 点完计一次，炸药堆消失，120 秒后重生。
+- 原来"门"用的几个字段清零（不然会被当成自定义动画和施法）。
+- 删掉 23 个叠在一起的重复刷新点，保留 17 堆。
+
+文件 `sql-custom/2026_12_01_01_and_bury_the_rest.sql`，备份 `backup/and_bury_the_rest_20261201.tsv`。已重启生效，游戏里实测通过（炸药能点、计数正常、任务完成）。
+
+### 3.7 Bael'dun 堡垒三条任务线接不到
+
+**任务：** General Twinbraid 一带的联盟任务里，有三条线发生在 Bael'dun 堡垒爆炸之后：
+- 25120 Marley's Final Flight → 25151 He Needs Ale! → 25175 The Bad News：坐 Marley 的飞行器去堡垒，飞机坠毁，Marley 重伤，要从堡垒里找一杯 Ol' Barkerstout 给他。
+- 25153 Bael'dun Rescue：从废墟里救出 10 个幸存者。
+- 25163 Who Did This? → 25174 Twinbraid Needs to Know → 25182 Kill 'em All!：在堡垒里找到破坏者的尸体，回去报告，然后去杀地精矿工。
+
+**情况：** 堡垒门口的坠机 Marley（39188）、Bael'dun Survivor（39218）、Wounded Bael'dun Officer（39220），以及堡垒里的地精尸体 Weezil Slipshadow（38152），一个刷新点都没有。SFDB 和 TDB 都没有，原版里它们属于爆炸后的相位。Marley 的飞行也没有脚本；酒桶（202567）是"门"类型，打不开；被困的幸存者连 NPC 都没有。所以这三条线一个都接不到。11-13 全库审计时，Marley 线前两个任务还因为"交不了"被禁用了。
+
+**修法（剧情动画省略，只保留能做的部分）：**
+- 解除 25120/25151 的禁用。
+- 崖顶的 Marley Twinbraid（39155）加了对话选项 "I'm ready. Let's fly!"，只有接了任务才显示。选了以后计数，Marley 喊一句，玩家被传送到堡垒门口的坠机点。
+- 堡垒门口放坠机的 Marley（躺着）、幸存者、受伤军官（跪着）；这几个 NPC 原来是 1 级，改成 34–35 级。
+- 堡垒里放酒桶（改成有任务才能打开的箱子，100% 给 Mug of Ol' Barkerstout）和 Weezil 的尸体。
+- 新建 15 个 Trapped Bael'dun Survivor（自定义 910005），散在堡垒各层，躺在地上。接了任务才有对话选项 "Hold on, I'll get you out of here!"，选了计一次，他道谢后消失，60 秒后重生。
+- 任务说明里提到的 Emergency Fire Valves（灭火阀门）和火焰没有恢复，因为堡垒里本来就没有火焰伤害。
+- 原版爆炸后的堡垒在单独的相位（法术 73592 "Quest Phase - Bael'dun is Burning"，相位 170）里，但 SFDB 和 TDB 都没有这个相位的废墟、火焰物体，客户端也没有对应的地形替换。所以堡垒看起来还是完好的，和任务说明里的废墟对不上；这一点决定不补。
+- 所有位置都用地形、碰撞和寻路工具检查过，从入口都能走到。
+
+文件 `sql-custom/2026_12_01_02_baeldun_keep.sql`，备份 `backup/baeldun_keep_20261201.tsv`。已重启生效，游戏里实测通过（三条线全部完成）。
+
+### 3.8 Gazlowe's Fortune：大树下找不到宝箱（北贫瘠之地）
+
+**任务：** 14050 Gazlowe's Fortune（Gazlowe 给，棘齿城）：按头骨上的地图，到棘齿城南边俯瞰海湾的崖顶大树下，挖出 Gazlowe 的宝箱（Gazlowe's Treasure Chest，46833）。
+
+**情况：** 挖掘点是一个叫 Curious Pirate Landmark 的物体（195206，施法条显示 "Digging"）。我们库里它的掉落表 ID 是 0，掉落表 27289 是空的，世界里也没有刷新点。所以找到大树也没东西可挖，宝箱整个游戏里都拿不到。
+
+**修法：** 照 TDB 补齐：模板掉落表设成 27289，掉落表里放宝箱（有任务才掉，100%），在 TDB 的位置 (-1161.7, -3605.0, 93.6) 刷一个挖掘点。
+
+文件 `sql-custom/2026_12_01_03_gazlowes_fortune.sql`，备份 `backup/gazlowes_fortune_20261201.tsv`。已重启生效，游戏里实测通过。
