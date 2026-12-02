@@ -7,7 +7,7 @@ tags:
   - "私服"
   - "魔兽世界"
   - "Docker"
-description: "熊猫人服务器卡利姆多的任务修复：黑海岸、灰谷、贫瘠之地。"
+description: "熊猫人服务器卡利姆多的任务修复：黑海岸、灰谷、贫瘠之地、石爪山。"
 ---
 
 这是《建造自己的魔兽世界（熊猫人之谜）》系列的第五篇。
@@ -239,7 +239,49 @@ Thunder Peak（区域 4690）的 Sabina Pilgrim（34283）是 13877 Go With The 
 - 加一条条件，让 63578 只打 33767。
 - 给 Bunny 加 SmartAI：被 63578 打中就给施法者一次计数，然后这扇门和 Bunny 一起消失，2 分钟后重刷。
 
-条件和脚本已经热加载，Bunny 的 AIName 经同意重启后生效。还没在游戏里验证。
+条件和脚本已经热加载，Bunny 的 AIName 经同意重启后生效。游戏里实测通过（2026-11-22）：在背包里右键树枝，对着门放，计数正常。任务追踪列表里的物品按钮点了只响错误音，这是客户端本地拒绝的，原因还没查清，记在第一篇的[还没解决的问题](/Build-a-MoP-Server/#还没解决的问题)里。
+
+### 2.14 Explosives Shredding：伐木机点不了
+
+13698（Sentinel Luciel Starwhisper，17287）要偷一台 Warsong Shredder，压掉 8 桶 Horde Explosives（194482），然后把伐木机开回来交。这一整套在 SFDB 和 TDB 4.4.2 里都是空的：
+- 伐木机（33706，载具 377）没有点击上车的数据，也没有载具技能。
+- 炸药桶上了锁（锁 1826），要一件 Warsong Shredder Blade（45465）才能开，而这件东西拿不到。
+- 计算"已归还"的 Shredder Return Kill Credit Bunny（33709）没有刷新点。
+
+客户端里相关的法术都在：63517 控制载具，63520 Warsong Shredder Blade（对地面选点的范围技能，激活物件，附带伤害）。
+
+修复（`sql-custom/2026_11_22_19_explosives_shredding.sql`）：
+- 点伐木机就施放 63517 上车，只在任务未完成时可以点；载具第一个技能是 63520。
+- 加条件，63520 只激活炸药桶。桶被伐木机激活时，给伐木机的驾驶者计一次，桶消失，2 分钟后重刷。这个核心的 SmartAI 没法给"物件类"的任务目标计数，所以把目标 264303 改成生物类，计数挂在新建的 910004 "Horde Explosives Kill Credit" 上，目标文字不变。
+- 在 Luciel 旁边刷一个 33709。伐木机开到 12 码内，就给驾驶者计"已归还"，伐木机消失。
+
+改了任务目标类型以后，客户端缓存了旧的定义，计数一直显示 0；小退或者删掉 `Cache` 文件夹就正常了（服务器那边其实一直在计）。还车计数点一开始也没反应：这个核心会把触发器类生物（`flags_extra` 128）强制设成被动，而只有主动的生物才会感知附近的单位，所以又让它在 AI 初始化时改成主动（`sql-custom/2026_11_22_20_explosives_shredding_return.sql`）。
+
+备份 `backup/explosives_shredding_templates_20261122.tsv`、`backup/explosives_shredding_objective_20261122.tsv`、`backup/horde_explosives_194482_template_20261122.tsv`。经同意重启。游戏里实测通过（2026-11-22）：上车、砸桶、还车全部正常，任务完成。
+
+### 2.15 King of the Foulweald：插旗的地方没有施法焦点
+
+联盟版 13989（Bloodtooth Banner 46777，法术 65740）和部落版 6621（Senani's Banner 16972，法术 20737）都要把旗子插在 Foulweald Totem Mound 上，守住旗子，打败 Chief Murgut。旗子的法术 20737 要求施法焦点 1063 "Foulweald Totem Mound"。TDB 4.4.2 有这个模板（178206），但没有刷新点（服务器专用的焦点，抓包抓不到）；我们库里连模板都没有。库里另有两条 `data0` = 1063 的记录（223972 / 300131），没有名字，是熊猫人时期不相关的东西，没动。
+
+插旗以后的事件（6721：几波熊怪，最后是 Chief Murgut，Murgut's Totem 100% 掉落）是完整的。它的刷怪点围成一圈，在 (2200–2261, -1524 – -1578)，正好是任务地图标记的位置 (2233, -1551)。
+
+修复（`sql-custom/2026_11_22_21_king_of_the_foulweald_mound.sql`）：照 TDB 补上模板，把焦点放在那一圈的正中间（2231, -1551, 93.2，灰谷地图约 56.4, 63.5），生效范围 15 码（TDB 是 7 码）。位置检查通过。经同意重启。游戏里实测通过（2026-11-22，联盟版 13989）：插旗，熊怪来了几波，打死 Murgut，任务完成。
+
+### 2.16 收尾核查：几条接不到的支线
+
+灰谷能接的任务都做完以后，又核查了一遍：列出没交过的灰谷任务，去掉部落任务（数据里很多没标阵营，要看发布人的阵营）和声望奖励包。剩下的逐个看了一遍，真正坏掉的有四处（`sql-custom/2026_11_22_22_ashenvale_leftovers.sql`，SFDB 和 TDB 4.4.2 里都没有这些数据）：
+
+- **13868 Corrupting Influence? 这条线接不到**（后面接 Worgen Wisdom → A Not-So-Charmed Life → Go With The Flow）。开头的 Troll Charm（46128）没有任何怪掉落。任务文本说它是从熊怪尸体里掉出来的，Vear Darksnout 在 13876 里也说，这些护符是 Zoram'gar 的巨魔送给 Thistlefur 部落的。所以改成所有 Thistlefur 熊怪都掉，100%。接过任务以后就不会再掉了（`LootItem::AllowedForPlayer` 会检查任务状态）。
+- **26443 Diabolical Plans 几乎碰不到。** 开头的物品（23777）只有 2% 的掉率，改成 100%。
+- **13985 Clear the Shrine → 13987 The Last Stand 缺三种 NPC。** 救出来的 Bolyun（34599，发布人）、Big Baobob（34604，交付人）、Demonic Invader（34609，要杀 30 个）都没有刷新点，34599 还是 1 级的占位模板。Bolyun 刷在营地里被锁着的那个旁边，模板照着他改。Baobob 刷在任务地图的交付点，加了 `IMMUNE_TO_NPC`，免得这棵 40 级的古树自己把入侵者打光。入侵者沿任务标记的那一圈刷 12 个，30 秒重刷。
+- **13880 Hot Lava 的物品没有效果。** Gift of the Earth（65115）只是一个对附近物件的空 dummy，没有脚本，37 个 Lava Fissure（195002）永远填不上。岩浆缝的锁 1835 是"物品 0"，把锁去掉以后，带着任务右键点岩浆缝就算填上（走 `GameObject::Use` 原生的物件计数）。
+
+另外几个看起来没做的任务，查下来都是好的：
+- The Bomb 给的 13981 They Set Them Up The Bomb!：任务发布物件的旗标和 TDB 一样，核心会在创建时去掉"条件交互"标记。
+- Thunder Peak 的 13884 Put Out The Fire 和 13886 Vortex：Vortex 已经有"接任务即完成"的脚本。
+- 13876 Too Far Gone：Dal Bloodclaw 的掉落是 100%。
+
+这几个任务的人都在，也都是友好的，只是玩家没走到。位置检查通过。备份 `backup/ashenvale_leftovers_20261122.tsv`。已生效，没有逐个在游戏里验证。
 
 ## 第三章　贫瘠之地
 
@@ -341,3 +383,85 @@ Thunder Peak（区域 4690）的 Sabina Pilgrim（34283）是 13877 Go With The 
 **修法：** 照 TDB 补齐：模板掉落表设成 27289，掉落表里放宝箱（有任务才掉，100%），在 TDB 的位置 (-1161.7, -3605.0, 93.6) 刷一个挖掘点。
 
 文件 `sql-custom/2026_12_01_03_gazlowes_fortune.sql`，备份 `backup/gazlowes_fortune_20261201.tsv`。已重启生效，游戏里实测通过。
+
+## 第四章　石爪山
+
+这一章是玩家（狼人猎人）在石爪山做联盟任务时报告的问题。石爪山大地图变迁后的区域原本几乎没有刷怪，11 月 26 日已经按 TDB 批量补过刷新点（见[《全局修复》2.20](/Build-a-MoP-Server-2-Global-Fixes/#220-补刷新点凄凉之地费伍德森林安戈洛环形山石爪山)），这里是补完以后实际玩下来还坏着的地方。六节都已在游戏里实测通过。
+
+### 4.1 The Only Way Down is in a Body Bag：炮点不了，指挥官从天上掉下来
+
+**任务：** 25614 The Only Way Down is in a Body Bag（Kalen Trueshot 给），杀 8 个 Warsong Wing Commander（40942）。原版玩法是用 Gnombus 的狙击炮把天上的风骑打下来，兽人跳伞落地后再打死。
+
+**情况：** Kalen 旁边的狙击炮（32254）点不了。指挥官在玩家走近时会从天上往下掉，有的掉到接近地面就悬停，打不到。
+- 狙击炮是载具（Vehicle 299），但没有点击上车的设置，也没有任何炮击技能。TrinityCore 4.4.2 一样，客户端数据里也找不到原版用的技能。
+- 50 个指挥官是 11 月 26 日按 TDB 批量补石爪山时加进来的（guid 9207809–9207858），刷在离地 10–178 码（中位 108 码）的空中，附加数据带"飞行"动画层（AnimTier 3），但模板本身不能飞（InhabitType 3），风骑（34833）一个刷新点都没有。客户端看到它们被激活后受重力往下掉，服务器却仍认为它们在空中原位，两边对不上，所以有的悬在地面附近打不到。
+
+**修法（用户决定，替代方案）：** 不重建炮的玩法。把 50 个指挥官挪到正下方的地面（导航网格高度，坡上 4 个用地形高度，poscheck 全部通过），去掉飞行动画层。任务变成在山谷里打 8 个地面上的指挥官（25–26 级）。
+
+文件 `sql-custom/2026_11_27_10_wing_commanders_on_ground.sql`，备份 `backup/wing_commanders_40942_20261127.tsv`。已重启生效，游戏里实测通过。
+
+### 4.2 Don't Look Them in the Eyes：兽人脚下的矿石捡不起来
+
+**任务：** 25642 Don't Look Them in the Eyes，在 Windshear Mine 从 Krom'gar 兽人手里抢 10 份 Azure Iron Ore（55174）。
+
+**情况：** 每个兽人脚下有一块矿石，兽人能打死，矿石点不了。脚下那块其实是一个只做样子的 NPC（40995 Azure Iron Ore，不可选中）。真正能捡的是物体 203132（打开即得，100% 掉落），它没有刷新点（TDB 也没有）：原版由 Krom'gar Peon（40904）一进入战斗就把矿石扔向玩家，76565 Throw Iron Ore → 投射物 76566 落地时召出 203132。我们的兽人没有任何脚本，所以矿石从来不会出现。
+
+**修法：** 照 TrinityCore 4.4.2 给 40904 加"进入战斗时对攻击者施放 76565"。TDB 的第二条（76576 Clear Summoned Ore，清理兽人周围的矿石物体）没加，因为近战时可能把刚扔出来的矿石也清掉；召出来的矿石到时间会自己消失。
+
+文件 `sql-custom/2026_11_27_11_dont_look_them_in_the_eyes.sql`。已重启生效，游戏里实测通过。
+
+### 4.3 They Put the Assass in... Never Mind：矿洞里只有一个刺客
+
+**任务：** 25806 They Put the Assass in... Never Mind（Lieutenant Paulson 给），在 Windshear Mine 里戴上红外护目镜（56014），杀 12 个潜行的 Krom'gar Assassin（41291）。
+
+**情况：** 整个世界只有 1 个刺客刷新点（在矿洞入口附近），2 分钟复活一次，杀 12 个要干等二十多分钟。TrinityCore 4.4.2 也只有这同一个点，没法照抄。护目镜本身没问题（使用后获得大范围潜行侦测）。另外刺客没有战斗脚本，只会普通攻击。
+
+**修法：** 沿整条矿道（入口到深处、上下几层）在 15 个 Frightened Miner 旁边约 4 码处各加 1 个刺客，加上原来那个共 16 个，复活时间仍是 2 分钟。位置用 vmapcheck 取洞内地面高度，poscheck 全部通过。顺带照 TDB 补上刺客的脚本：影袭、剔骨，复活或脱战后重新潜行。
+
+文件 `sql-custom/2026_12_02_01_assassin_in_never_mind.sql`，备份 `backup/assassin_in_never_mind_20261202.tsv`。已重启生效，游戏里实测通过。
+
+### 4.4 Grundig Darkcloud, Chieftain of the Grimtotem：交任务的酋长是红名
+
+**任务：** 25846 Grundig Darkcloud, Chieftain of the Grimtotem（Force Commander Valen 给），把 Alliance Weapon Crates 送到 Grimtotem Post，交给酋长 Grundig Darkcloud（11858）。
+
+**情况：** Grundig 头上没有交任务的标记，整个营地的牛头人全是红名。营地里的 Grimtotem（包括 Grundig）用的阵营模板是 2266：对所有玩家敌对，而且 Grimtotem 没有声望条，没法靠刷声望变友好。原版是靠一个"强制友好"光环（77521 Force Reaction: Grimtotem Friendly），客户端里有这个法术，但我们的数据库和 TrinityCore 4.4.2 都没有任何地方给玩家挂上它。结果任务交不了，Grundig 后面的 Grimtotem Supremacy、Downfall、Dances with Grimtotem 也全部接不到。
+
+**修法：** 联盟角色接了 25846 以后（含已完成、已交），只要在石爪山范围内就自动获得这个光环，营地变友好。剧情上，链尾的 25851 说"联盟可以在我们的领地自由通行"，所以之后一直保持友好。光环只在石爪山生效：千针石林那些 Grimtotem，以及联盟任务 27323 要杀的另一个 Grundig，仍然是敌对的。
+
+文件 `sql-custom/2026_12_02_02_grimtotem_post_friendly.sql`。已重启生效，游戏里实测通过。
+
+### 4.5 Grimtotem Supremacy：武器箱扔出去不计数，牛头人和部落兵面对面不打
+
+**任务：** 25847 Grimtotem Supremacy（Grundig Darkcloud 给），在 Greatwood Vale 把 Alliance Weapon Crate（56069）扔给正在和部落交战的 Grimtotem，武装 12 个。
+
+**情况：** 箱子能扔，任务不计数。谷里的 Grimtotem 和 Krom'gar Marauder 面对面站着，并没有在打。
+- 箱子的法术（77526 Throw Alliance Weapon Crate）只是一个空效果，要有脚本接住才有作用，但我们的数据库和 TrinityCore 4.4.2 都没有这段脚本，扔出去什么都不会发生。客户端里有配套的 77527 Renewed Fervor!（被武装的牛头人变大、伤害提高），可见原版是"扔中 → 牛头人变强 → 计数"。
+- 双方是按交战的样子成对摆放的（约 80 个 Grimtotem 在 6 码内有一个部落兵对手），阵营也互相敌对，但没有让它们开打的脚本。核心里 NPC 之间的主动攻击只在有单位移动时才会检查，原地刷新的两边永远不会自己打起来。
+
+**修法（用户选：让它们真打起来）：**
+- 不在战斗时，Grimtotem 每隔几秒去打 8 码内最近的部落兵。
+- 只有 NPC 互打时，任何一方被对面打到 50% 血以下，就加回 40% 的血，所以这场仗一直打下去，谁也不会死。一旦玩家（或宠物）打了其中一个，它就不再回血，可以正常杀死。这样部落兵仍然可以当 26067 Jin'Zil's Blessing 的击杀目标。
+- 箱子只对正在战斗的 Grimtotem 有效，扔的人要有 25847 这个任务。扔中后计 1 次，牛头人获得 Renewed Fervor；已经被武装过的牛头人不会重复计数。
+
+"有没有玩家参与"本来想用核心的 `UNIT_STATE_ATTACK_PLAYER` 判断，查下来它只在 PvP 时设置，用不了，所以改用 SmartAI 的阶段：只被 NPC 打时在阶段 1（会回血），受到其他来源的伤害就进阶段 2（不回血），脱战复位。
+
+文件 `sql-custom/2026_12_02_03_grimtotem_supremacy.sql`，备份 `backup/grimtotem_supremacy_20261202.tsv`。已重启生效，游戏里实测通过。
+
+### 4.6 Downfall：杀了 Vol'tar 任务不计数
+
+**任务：** 25848 Downfall（Grundig Darkcloud 给），到 Camp Aparaje 废墟杀掉部落的四个将军，拿回 Insignia of the Horde General（56080）。
+
+**情况：** 废墟里只有 General Vol'tar 一个将军，杀掉后什么都没发生，任务不计数。
+- 徽记只能从 Horde General's Chest（203281）里拿到（100% 掉落），但这个箱子没有刷新点。客户端里有召唤它的法术（77530 Drop Horde General's Chest），可是没有任何东西会施放这个法术。
+- 任务文本里的四个将军（Vol'tar、Salaman、Vaurajo，以及 mag'har 的 Glubgok）只有 Vol'tar 有刷新点。Vaurajo 和 Glubgok 连模板都不完整（等级 0、阵营是友好）。TrinityCore 4.4.2 也一样。
+- 原版具体怎么出场查不到（Wowhead 的评论抓不下来），只能按任务文本重建。
+
+**修法（用户选：依次出场）：**
+- 杀死 Vol'tar 后，Salaman 从旁边冲出来攻击玩家；杀了 Salaman 出 Vaurajo，再出 Glubgok。
+- 每个将军脱战 2 分钟后消失，之后要从 Vol'tar 重新开始。
+- 杀死 Glubgok 后，尸体旁会掉出 Horde General's Chest，打开就能拿到徽记。
+- 补全了 Vaurajo 和 Glubgok 的模板（30 级、Krom'gar 阵营，伤害按 Vol'tar），四个将军都照 TDB 加上了战斗技能。
+
+第一版的箱子掉出来了但点不了：当时是用 SmartAI 的"召唤物件"直接召出箱子，而核心会把这样召出来的物件挂在召唤者（Glubgok）名下，客户端不让玩家使用属于别人的物件（跟别人的鱼漂点不了是一个道理）。改成 Glubgok 死的时候施放原版法术 77530，它是"无主召唤"（`SUMMON_OBJECT_WILD`），箱子不属于任何人；被打开拿完东西后，核心会自动删掉法术召唤出来的物件，不会越堆越多。死掉的 NPC 也能放出这个法术，因为它是触发施法。以后要放给玩家点的物件，都不能用 SmartAI 从生物身上召唤。
+
+文件 `sql-custom/2026_12_02_04_downfall_generals.sql`、`sql-custom/2026_12_02_05_downfall_chest_wild.sql`，备份 `backup/downfall_generals_20261202.tsv`。已重启生效，游戏里实测通过。
