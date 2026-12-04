@@ -386,7 +386,7 @@ Thunder Peak（区域 4690）的 Sabina Pilgrim（34283）是 13877 Go With The 
 
 ## 第四章　石爪山
 
-这一章是玩家（狼人猎人）在石爪山做联盟任务时报告的问题。石爪山大地图变迁后的区域原本几乎没有刷怪，11 月 26 日已经按 TDB 批量补过刷新点（见[《全局修复》2.20](/Build-a-MoP-Server-2-Global-Fixes/#220-补刷新点凄凉之地费伍德森林安戈洛环形山石爪山)），这里是补完以后实际玩下来还坏着的地方。六节都已在游戏里实测通过。
+这一章是玩家（狼人猎人）在石爪山做联盟任务时报告的问题。石爪山大地图变迁后的区域原本几乎没有刷怪，11 月 26 日已经按 TDB 批量补过刷新点（见[《全局修复》2.20](/Build-a-MoP-Server-2-Global-Fixes/#220-补刷新点凄凉之地费伍德森林安戈洛环形山石爪山)），这里是补完以后实际玩下来还坏着的地方。十节都已在游戏里实测通过。
 
 ### 4.1 The Only Way Down is in a Body Bag：炮点不了，指挥官从天上掉下来
 
@@ -465,3 +465,92 @@ Thunder Peak（区域 4690）的 Sabina Pilgrim（34283）是 13877 Go With The 
 第一版的箱子掉出来了但点不了：当时是用 SmartAI 的"召唤物件"直接召出箱子，而核心会把这样召出来的物件挂在召唤者（Glubgok）名下，客户端不让玩家使用属于别人的物件（跟别人的鱼漂点不了是一个道理）。改成 Glubgok 死的时候施放原版法术 77530，它是"无主召唤"（`SUMMON_OBJECT_WILD`），箱子不属于任何人；被打开拿完东西后，核心会自动删掉法术召唤出来的物件，不会越堆越多。死掉的 NPC 也能放出这个法术，因为它是触发施法。以后要放给玩家点的物件，都不能用 SmartAI 从生物身上召唤。
 
 文件 `sql-custom/2026_12_02_04_downfall_generals.sql`、`sql-custom/2026_12_02_05_downfall_chest_wild.sql`，备份 `backup/downfall_generals_20261202.tsv`。已重启生效，游戏里实测通过。
+
+### 4.7 Save the Children!：角鹰兽召出来骑不上，德鲁伊救不了
+
+**任务：** 25889 Save the Children!（Master Thal'darah 给，在 Thal'darah Overlook），用 Thal'darah's Hippogryph Whistle（56168）召唤角鹰兽，到山谷底的 Thal'darah Grove 救 5 个 Helpless Young Druid（41528），送回山顶的角鹰兽驿站。
+
+**情况：** 德鲁伊看得到，哨子也能用，召出一只角鹰兽，然后什么都做不了，任务不计数。
+
+客户端法术数据里整套玩法其实都在：
+- 哨子 77631 以"载具"方式召出角鹰兽 41529，并让玩家施放 77630 Thal'darah Hippogryph Commander 坐上驾驶位。
+- 77628 Rescue Young Druid：对 5 码内最近的德鲁伊施放，是一个"脚本效果"，参数是 43671 Ride Vehicle（让德鲁伊上载具）。
+- 77629 Drop Off Young Druid：要求附近有法术焦点 1669；效果一是脚本效果，效果二给载具的主人记 1 个 41528。
+
+但服务器这边缺了三样，TrinityCore 4.4.2 也一样缺：
+- 41529 没有载具编号，也没有技能栏，召出来只是个空壳，玩家骑不上去。
+- 77628、77629 的脚本效果，核心里没有处理。
+- 焦点 1669 对应的物体 203308 Thal'darah Hippogryph Station，我们库里连模板都没有；TDB 有模板，但没有刷新点。
+
+**修法：**
+- 41529 设成载具 826，技能栏 1 是 77628 接人，2 是 77629 放人。原版用的载具编号查不到，826 是从 `Vehicle.dbc` 里挑的：没有被别的生物用过、属于 Cataclysm 那一段编号、一个驾驶位（挂点 21）加一个后座。
+- C++（`scripts/Spells/spell_quest.cpp`）写了三个法术脚本：
+  - 77628：后座空着才能用；被选中的德鲁伊去掉蜷缩恐惧的动作，坐上后座。
+  - 77629：后座有德鲁伊才能用；德鲁伊下来，4 秒后消失（2 分钟后在林地原地刷新），计数由法术自己的效果二给。所以一趟只能带一个，要来回 5 趟。
+  - 77630：玩家坐上后，给角鹰兽加飞行（52211 Flight，飞行速度 +280%）；玩家下来时，后座的德鲁伊下来消失，角鹰兽也消失。
+- 77628 加目标条件，只能选 41528。
+- 补上物体模板 203308（法术焦点 1669，半径 20 码），刷在驿站的飞行管理员 Teloren 那里（2147.1, 1535.2, 341.3）。
+
+上了载具的角鹰兽由玩家控制时，核心会把它的 AI 换成"被附身"的 AI，SmartAI 脚本不会运行，所以这几步只能写成 C++ 法术脚本。
+
+**第一版能骑、能接人，但飞不起来。** 原因是飞行加得太早：77630 的光环一挂上就加了 52211，可玩家真正接管载具要等上车事件执行完，晚几百毫秒。在那之前，"可以飞"只会作为普通 NPC 的移动广播发出去；核心只有在单位已经由玩家控制时，才会把 `SMSG_MOVE_SET_CAN_FLY` 发给控制它的客户端。所以驾驶者的客户端从来没收到过。改成玩家接管后再加：每 300 毫秒检查一次，最多等 6 秒。以后给玩家操控的载具加飞行、加速度这类效果，都要等接管之后。
+
+文件 `sql-custom/2026_12_04_01_save_the_children_hippogryph.sql`，补丁脚本 `tools/patch_save_the_children.py`、`tools/patch_save_the_children_fly.py`，备份 `backup/spell_quest.cpp.bak-20261204-stc`、`backup/spell_quest.cpp.bak-20261204-stc-v1`、`backup/save_the_children_41529_20261204.tsv`，回滚镜像 `skyfire548:pre-stc-20261204`。已重启生效，游戏里确认能飞、能载人，任务正常计数。
+
+### 4.8 Schemin' That Sabotage：油泵控制器用了没反应，油泵埋在地下
+
+**任务：** 25878 Schemin' That Sabotage（Scout Mistress Yvonia 给），用 Goblin Pump Controller（56140）炸掉 4 个 Goblin Oil Pump（41475）。
+
+**情况：** 对着油泵使用控制器，什么都不发生。
+- 控制器的法术 77585 Pump Overload 选的是"附近指定生物"，要靠条件表告诉它找哪种生物。我们库里没有这条条件，法术找不到目标。
+- 油泵本身也没有被击中后的脚本。
+
+TrinityCore 4.4.2 这两样都有。
+
+**修法：** 照 TDB 补上：
+- 77585 只能以 Oil Pump 为目标。
+- 油泵被击中后先放两次爆炸效果（77586、77587），约 6 秒后炸开，击退附近的人（77588），给使用者记 1 个，然后消失，2 分钟后重新出现。
+
+**补充：** 能炸了以后，玩家发现有些油泵一半埋在地下。11 个油泵的刷新点和 TDB 完全一样，平时用的 `poscheck` 只报了 2 个有问题：它取的是最近的地形网格点（约 4.2 码一个），在坡上会估低。新写了 `tools/terrain_interp.py`，按核心自己的算法（V9/V8 网格三角形插值）精确算地面高度，结果 11 个里有 7 个比地面低 0.3–1.9 码，附近也没有可以站的模型。把这 7 个的高度改成了地面高度。
+
+文件 `sql-custom/2026_12_04_02_schemin_that_sabotage.sql`、`sql-custom/2026_12_04_03_oil_pumps_on_ground.sql`，备份 `backup/schemin_that_sabotage_41475_20261204.tsv`、`backup/oil_pump_41475_z_20261204.tsv`。已重启生效，游戏里确认能炸、能计数，绕湖飞了一圈，油泵都在地面上。
+
+### 4.9 Arcane Legacy：扔出 Highborne Prison 不计数
+
+**任务：** 25766 Arcane Legacy（Arcanist Valdurian 给），到 Ruins of Eldre'thar 用 Highborne Prison（55972）束缚 5 个 Highborne 灵魂（Bound Highborne Spirit，41232）。
+
+**情况：** 扔了不计数。
+
+原版玩法（warcraft.wiki.gg）：把监牢扔向废墟里的 Highborne，它会死掉，变成被束缚的灵魂（计数）或暴怒的灵魂（敌对，会主动攻击）。法术链是：77306 投出，77307 在落点召出陷阱物体 203217，陷阱再放 77303（秒杀加一个脚本效果）。
+- 这个脚本效果核心里没有处理，TrinityCore 4.4.2 也没有。
+- 两种灵魂的模板都是 1 级、中立的占位数据。它们本来就是召出来的，没有刷新点也正常。
+
+**修法：**
+- C++（`spell_stonetalon_highborne_prison`，挂在 77307）：不再召出陷阱物体，因为它的法术后面什么都没接，放出来结果说不准。改成在落点 6 码内找最近的、活着的 Highborne（Charlatan 34931、Sorcerer 34932、Citizen 34938、Lass 34945），由玩家击杀：
+  - 一半几率变成被束缚的灵魂：出现 8 秒，说一句话，计 1。
+  - 另一半变成暴怒的灵魂，攻击玩家。
+  - 原版几率查不到，一半对一半是我定的，玩下来觉得合适，保留。
+- 暴怒的灵魂 41231：26–27 级、敌对，照 TDB 加精神鞭笞。
+- 被束缚的灵魂 41232：26 级，出现时随机说一句话（台词取自 warcraft.wiki.gg）。
+
+文件 `sql-custom/2026_12_04_04_arcane_legacy.sql`，补丁脚本 `tools/patch_arcane_legacy.py`，备份 `backup/spell_quest.cpp.bak-20261204-arcane`、`backup/arcane_legacy_41231_41232_20261204.tsv`，回滚镜像 `skyfire548:pre-arcane-20261204`。已重启生效，游戏里确认两种灵魂都会出现，被束缚的灵魂会计数，任务完成。
+
+### 4.10 Rumble in the Lumber... Mill：找不到 Warlord Roktrog，没有钥匙
+
+**任务：** 25669 Rumble in the Lumber... Mill（Huntress Illiona 给，她关在 Krom'gar 锯木厂的笼子 203171 里），杀掉 Warlord Roktrog（41063），用他身上的 Huntress Illiona's Cage Key（55213）放出 Illiona。
+
+**情况：** 到处找不到掉钥匙的怪。
+- Roktrog 的模板是 1 级、中立的占位数据，没有刷新点，也没有掉落。
+- 所以钥匙从任何地方都拿不到。钥匙本身没问题：它的开锁法术 76762 正好对应笼子的锁 1885。
+- 笼子没有脚本，就算打开了也不会计数。
+
+TrinityCore 4.4.2 只有 Roktrog 的战斗脚本，同样没有刷新点、掉落和计数。
+
+**修法（重建）：**
+- Roktrog 改成 27 级（和任务同级），属于 Krom'gar 阵营，照 TDB 加冲锋、战斗怒吼、旋风斩。钥匙 100% 掉落（任务物品）。
+- 在锯木厂建筑里、笼子西边 8 码的地板上刷 1 个，面朝笼子，2 分钟复活。地板高度用 vmapcheck 取，poscheck 通过。原版位置查不到，这个位置是我定的。
+- 笼子加脚本：用钥匙打开时，给开笼的人记"Huntress Illiona Freed"，3 秒后 Illiona 消失，2 分钟后重新出现在笼子里。
+
+**第一版笼子打开了但不计数**，是我写错了：物体的 SmartAI 类型名要写 `SmartGameObjectAI`，我写成了生物用的 `SmartAI`。核心找不到叫这个名字的物体 AI，就换成了空 AI，脚本根本没加载。库里另外 146 个物体脚本都写对了。
+
+文件 `sql-custom/2026_12_04_05_rumble_in_the_lumber_mill.sql`，备份 `backup/rumble_lumber_mill_20261204.tsv`。已重启生效，游戏里确认：杀 Roktrog 拿钥匙、开笼计数，任务完成。

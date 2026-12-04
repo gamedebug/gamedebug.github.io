@@ -2604,3 +2604,50 @@ guid 范围：生物 9202215–9207893，物体 9200539–9201619；每个区的
 **现在的状态：** 没有修。规避办法是骑在坐骑上不要直接按自动射击，改用奥术射击起手（或者先手动下马，过一下再开自动射击）。要真正修好只能动客户端：找出动画系统里那段递归并加上保护，这要逆向分析客户端，而且以后每台电脑都要换上修补过的程序，Mac 版还要单独弄，暂时搁置。
 
 临时调试日志的版本还在服务器上，继续收集数据，以后撤掉（换回 `skyfire548:pre-dbgad-20261128`，三个源文件从备份还原）。
+
+### 2.23 开启任务的物品从来不掉：25 种物品
+
+12 月 4 日检查石爪山还剩哪些任务没做时发现的：Illegible Orc Letter（55181）是开启任务 25647 的物品，Windshear Overseer（40905）身上应该 100% 掉，可是从来没人捡到过，后面 Minx'll Fix It、Orders from High Command、Commandeer That Balloon! 一整条支线都接不到。
+
+**原因：** 这封信在掉落表里的几率是 -100。负数表示"身上有需要它的任务才掉"，TDB 4.4.2 里也是这么标的（`QuestRequired = 1`）。核心判断能不能掉（`LootItem::AllowedForPlayer`）时，对这种标法要求 `Player::HasQuestForItem` 为真，也就是任务日志里有某个任务需要这件物品。可开启任务的物品，在拿到它之前，身上不可能有对应的任务，所以永远不掉。
+
+**判定规则：** `item_template.startquest > 0`，且掉落几率是负数。全库查出来 25 种物品：生物掉落 84 条，物体掉落 1 条；参考掉落表和物品掉落表里没有。
+
+**修法：** 把这 85 条的几率改成同样大小的正数，变成普通掉落。拿到过物品、已经接了或做完对应任务的人，核心本来就会用开启任务的检查挡住，不会重复掉。掉这些物品的都是对立阵营的怪或者中立怪：比如部落的 Orders from Base Camp 只从联盟的 Marshal Paltrow 身上掉，联盟玩家打不了他，所以不用再按阵营过滤。
+
+文件 `sql-custom/2026_12_04_06_quest_starter_items_drop.sql`，备份 `backup/quest_starter_loot_negative_creature_20261204.tsv`、`backup/quest_starter_loot_negative_go_20261204.tsv`。已写入数据库，下次重启生效，未逐个验证。
+
+<details>
+<summary>25 种物品清单</summary>
+
+| 物品 | 开启的任务 | 掉落来源 | 几率 |
+| --- | --- | --- | ---: |
+| 3082 Dargol's Skull | 25030 The Haunted Mills | 1 个生物 | 100% |
+| 24330 Drain Schematics | 9731 Drain Schematics | 5 个生物 | 0.5–40% |
+| 44725 Everfrost Chip | 13420 Everfrost | 1 个物体 | 13% |
+| 49932 Carved Boar Idol | 24606 Blood of the Barrens | 3 个生物 | 100% |
+| 55181 Illegible Orc Letter | 25647 Illegible Orc Letter | 1 个生物 | 100% |
+| 55243 Floodsurge Core | 25736 The Floodsurge Core | 1 个生物 | 100% |
+| 56474 Orders from Base Camp | 26016 Orders from Base Camp（部落） | 1 个生物 | 75% |
+| 61505 Partially Digested Head | 27574 I Never Forget a Face | 1 个生物 | 100% |
+| 62483 A.I.D.A. Communicator | 27760 Artificial Intelligence | 3 个生物 | 100% |
+| 71635 Imbued Crystal | 29443 A Curious Crystal | 1 个生物 | 9.8% |
+| 71636 Monstrous Egg | 29444 An Exotic Egg | 1 个生物 | 9.1% |
+| 71637 Mysterious Grimoire | 29445 An Intriguing Grimoire | 1 个生物 | 0.9% |
+| 71638 Ornate Weapon | 29446 A Wondrous Weapon | 3 个生物 | 1.1–6.6% |
+| 71715 A Treatise on Strategy | 29451 The Master Strategist | 8 个生物 | 4.1–5.9% |
+| 71716 Soothsayer's Runes | 29464 Tools of Divination | 5 个生物 | 0.7–15.9% |
+| 79238 Enormous Crocolisk Tail | 30275 A Crocolisk Tale | 1 个生物 | 15.7% |
+| 80241 Muskpaw's Keepsake | 30582 The Late Mrs. Muskpaw | 4 个生物 | 0.2–25.3% |
+| 82870 Strange Relic | 31023 Relics of the Swarm | 1 个生物 | 1.1% |
+| 86433 Nice Necklace | 31325 A Very Nice Necklace（已禁用） | 8 个生物 | 0.2–3.0% |
+| 86434 Tasteful Tiara | 31326 Tina's Tasteful Tiara（已禁用） | 10 个生物 | 0.1–0.5% |
+| 86435 Exquisite Earring | 31328 An Exquisite Earring（已禁用） | 12 个生物 | 0.06–1.9% |
+| 86436 Beautiful Brooch | 31329 A Beautiful Brooch（已禁用） | 10 个生物 | 0.06–0.4% |
+| 87878 Enormous Kunchong Mandibles | 31599 The Matriarch's Maw | 1 个生物 | 7.9% |
+| 88715 Ashes of Warlord Gurthan | 31677 The Warlord's Ashes | 1 个生物 | 13.9% |
+| 89317 Claw of Anger | 31809 Remnants of Anger | 1 个生物 | 5.5% |
+
+</details>
+
+石爪山那条支线的最后一个任务 Commandeer That Balloon!（25652）完全没有脚本（热气球 41009 没有刷新点、没有载具，TDB 也一样），用户决定先维持现状，记在第一篇的"还没解决的问题"里。
