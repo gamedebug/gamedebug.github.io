@@ -1,17 +1,6 @@
 # macOS
 .DS_Store
 
-# Jekyll build output and caches
-_site/
-.sass-cache/
-.jekyll-cache/
-.jekyll-metadata
-
-# Ruby / Bundler
-.bundle/
-vendor/
-Gemfile.lock
-
 # Editor settings
 .vscode/
 
@@ -22,3 +11,6 @@ dist/
 
 # Generated at build time
 public/katex/
+
+# Python
+__pycache__/

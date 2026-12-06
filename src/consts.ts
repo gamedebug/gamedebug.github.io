@@ -16,7 +16,7 @@ export const CATEGORY_META: Record<string, { hidden?: boolean; blurb: string }> 
   健康: { hidden: true, blurb: '2020 年初新冠与 MERS 资料' },
 };
 
-// Every social link from the old _config.yml, in the old display order.
+// Every social link from the old Jekyll site, in the old display order.
 export const SOCIAL = [
   { id: 'email', label: 'Email', href: 'mailto:luyisi1982@gmail.com' },
   { id: 'x', label: 'X (Twitter)', href: 'https://x.com/luyisi_82' },

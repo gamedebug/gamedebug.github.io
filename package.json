@@ -11,7 +11,6 @@
     "preview": "astro preview",
     "check": "astro check",
     "astro": "astro",
-    "migrate": "node scripts/migrate-posts.mjs",
     "verify": "python3 -I scripts/verify_content.py && python3 -I scripts/verify_urls.py && python3 -I scripts/check_links.py"
   },
   "dependencies": {
