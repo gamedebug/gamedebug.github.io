@@ -2651,3 +2651,42 @@ guid 范围：生物 9202215–9207893，物体 9200539–9201619；每个区的
 </details>
 
 石爪山那条支线的最后一个任务 Commandeer That Balloon!（25652）完全没有脚本（热气球 41009 没有刷新点、没有载具，TDB 也一样），用户决定先维持现状，记在第一篇的"还没解决的问题"里。
+
+### 2.24 组队打怪队友不计数：脚本只给触发的人
+
+12 月 8 日用户反映组队做任务经常有队友不计数，于是全库查了一遍"组队时谁能拿到进度"。
+
+先说没问题的部分：核心的普通击杀（`KillRewarder`）会给 74 码内所有队友计数，不看相位；智能脚本（SAI）的"给击杀进度"（action 33）如果目标写的是自己（`target_type 0/1`），也会走"拾取者和他的小队"（`RewardPlayerAndGroupAtEvent`）。出问题的是目标写成**触发者**（7）、**当前目标**（2）或**触发者的载具**（16）的情况，这时进度只给一个人。
+
+**判定规则：** action 33 的目标是 2/7/16/21，并且这一行（或者它所在链接链的第一行、调用它的动作列表）是由死亡、血量阈值、受到伤害事件触发的，也就是"打死或打败某个怪"的进度。点对话、用物品、点物体这类本来就是每人自己做的，不算。全库查出 50 行，涉及 23 个能接的任务（另有一个已废弃的 11156）；逐条看过，都是玩家亲手打的怪，不存在"怪被物品或机关秒掉、没有拾取者"的情况。
+
+**修法：** 这 50 行的目标改成 1（自己 → 拾取者所在小队），单人玩不受影响。其中熊猫人岛的 29421 和 29524 写在[《新手村》第一章](/Build-a-MoP-Server-3-Starter-Zones/#组队li-fei-只给一个人计数和换相位)，那里还顺带修了训练场职业相位导致队友互相看不见的问题。文件 `sql-custom/2026_12_08_01_group_phase_sync.sql`，备份 `backup/group_credit_sai_20261208.tsv`。12 月 8 日重启生效，未逐个验证。
+
+<details>
+<summary>23 个任务</summary>
+
+| 任务 | 地区 | 触发 |
+| --- | --- | --- |
+| 26321 / 26739 I Think She's Hungry | 荆棘谷 | Crystal Spine Basilisk 死亡（一只给 5 次） |
+| 26953 Zen'Kiki, the Druid | 西瘟疫之地 | Diseased Wolf、Venom Mist Lurker、Plague Lurker、Hulking Plaguebear 死亡 |
+| 27001 This Means WAR (Wild Arachnid Roundup) | 西瘟疫之地 | Northridge Spider 死亡 |
+| 27340 Direhorn Raiders | 尘泥沼泽 | Grimtotem Earthbinder 死亡 |
+| 10584 Picking Up Some Power Converters | 刀锋山 | Electromental 死亡 |
+| 11026 / 11051 Banish the Demons / Banish More Demons | 刀锋山 | 8 种恶魔被放逐法术击中后死亡 |
+| 11537 / 11538 The Battle Must Go On / The Battle for the Sun's Reach Armory | 奎尔丹纳斯岛 | Irespeaker、Abyssal Flamewalker、Unleashed Hellion 死亡 |
+| 12668 Foundation for Revenge | 祖达克 | Quetz'lun Worshipper、Serpent-Touched Berserker 死亡 |
+| 12674 Hell Hath a Fury | 祖达克 | 三个大祭司血量见底 |
+| 12852 The Admiral Revealed | 冰冠冰川 | Grand Admiral Westwind 被打败（动作列表） |
+| 12893 Free Your Mind | 冰冠冰川 | Vile、Lady Nightswood、The Leaper 死亡 |
+| 12939 Honor Challenge | 冰冠冰川 | Mjordin Combatant 死亡 |
+| 12955 Eliminate the Competition | 冰冠冰川 | 四个对手（Efrem、Sigrid、Tinky、Onu'zun）血量见底 |
+| 13008 Scourge Tactics | 冰冠冰川 | Webbed Crusader 被打破 |
+| 13042 Deep in the Bowels of The Underhalls | 冰冠冰川 | Apprentice Osterkilgr 40% 血 |
+| 13091 The Art of Being a Water Terror | 冰冠冰川 | 5 种维库人死亡 |
+| 12996 The Warm-Up | 风暴峭壁 | Kirgaraak 被打败（动作列表） |
+| 29421 Only the Worthy Shall Pass | 熊猫人岛 | Li Fei 20% 血 |
+| 29524 The Lesson of Stifled Pride | 熊猫人岛 | 学徒被打败 |
+
+</details>
+
+同时查过但这次**没有改**的：任务物品如果没有"队伍拾取"标记（`ITEM_PROTO_FLAG_PARTY_LOOT`，0x800），一具尸体或一个箱子只有一个人能拿走一份。全库有 476 个物品目标来自怪物掉落、765 个来自箱子类物体，熊猫人岛上有 12 个采集任务属于这种。这算玩法选择，用户决定先不动。
