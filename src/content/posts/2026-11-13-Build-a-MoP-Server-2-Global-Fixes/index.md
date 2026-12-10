@@ -2690,3 +2690,110 @@ guid 范围：生物 9202215–9207893，物体 9200539–9201619；每个区的
 </details>
 
 同时查过但这次**没有改**的：任务物品如果没有"队伍拾取"标记（`ITEM_PROTO_FLAG_PARTY_LOOT`，0x800），一具尸体或一个箱子只有一个人能拿走一份。全库有 476 个物品目标来自怪物掉落、765 个来自箱子类物体，熊猫人岛上有 12 个采集任务属于这种。这算玩法选择，用户决定先不动。
+
+### 2.25 任务物品刷新太慢：地上的任务物品统一 5 秒刷新
+
+现象（12 月 5 日）：刷在地上、要点击拾取的任务物品（箱子、植物、矿石碎块、零件之类），拿走一个后要等 2 分钟到几小时才会再出现。组队做任务时，后面的人只能干等。
+
+服务端逻辑：这类物体被拿光后，按刷新点上配置的 spawntimesecs 计时重新出现，没有别的限制。原数据里最常见的是 120 秒（6187 个），也有 300、7200，甚至 43200 秒的。
+
+判定规则（只看"箱子"类物体，type 3）：
+- A：掉落表里全是任务专用掉落（概率为负，只有接了任务的人能拿），不管开锁类型。很多任务植物用的是"草药"开锁，也算在内。
+- B：掉落表里只有任务目标物品（概率写成了正数），没有引用表，而且不是草药/采矿/考古这类采集点。这一条是为了排除宁神花、石南草这类普通草药：它们也被某些任务需要，但本身是采集点。
+- 夹带任务物品的普通采集点、宝箱（比如魔铁矿、银叶草、宝箱）都不动。刷新时间为负的（由脚本召唤出来的）也不动。
+
+结果：1051 种物体、12778 个刷新点改成 5 秒（其中 823 个在副本或其他地图里）。同时清掉了这些物体正在计时的刷新记录。
+
+- 文件：`sql-custom/2026_12_05_02_quest_object_respawn_5s.sql`，备份 `backup/quest_go_respawn_20261205.tsv`（原 guid/刷新时间）
+- 已重启生效（重启时清掉了这些物体正在计时的刷新记录）
+
+**补充：点 NPC 给任务物品的，也改成 5 秒刷新（2026-12-07）**
+
+上面那次只改了地上的物体。有几个任务的物品不是捡的，是右键点一个 NPC 或者跟它对话拿到的，NPC 随后消失、过一会儿再刷出来。它们按生物的刷新时间算，没有被包括进去。玩家报告灰谷的 Recover the Fallen 要来回等，才发现这一类。
+
+查法：智能脚本里"点击 / 对话后给物品"、而且给的是任务目标物品的生物。一共 9 种，其中 6 种是一直站着的单个 NPC（对话给物品，人不会消失），刷新时间无所谓，没动。剩下 3 种会消失：
+
+| NPC | 任务 | 刷新点 | 原刷新 |
+|---|---|---|---|
+| 34426 Laughing Sister 的尸体（灰谷） | 13928 Recover the Fallen | 17 | 120 秒 |
+| 25342 Dead Caravan Guard（北风苔原） | 11658 Plan B | 19 | 300 秒 |
+| 25343 Dead Caravan Worker（北风苔原） | 11658 Plan B | 10 | 300 秒 |
+
+全部改成 5 秒，数量不变（和 TDB 一致）。注意：这个核心里生物的实际刷新时间 = 刷新时间 + 尸体停留时间（普通怪 60 秒，被拾取后减半），所以消失的 NPC 改成 5 秒以后，实际大约半分钟到一分钟回来。
+
+- 文件：`sql-custom/2026_12_07_01_quest_click_npc_respawn_5s.sql`，备份 `backup/quest_click_npc_respawn_20261207.tsv`
+- 已重启生效（重启时清掉了正在计时的刷新记录），未逐个验证
+
+### 2.26 坐骑列表最下面一串没名字的坐骑
+
+玩家报告（12 月 8 日）：坐骑列表最下面有很多没名字的坐骑，召唤后看不到模型，但速度会变，也能飞。
+
+原因：我们给所有角色加的 438 个坐骑法术里，有 28 个是 5.2–5.4 版本新出的坐骑。法术本身完整，有名字，有"骑乘"效果，也有速度和飞行类型。但每个坐骑法术还要指向一个"坐骑生物"，名字和模型都从它来，而 SFDB 27 里这 28 个生物一个都没有。客户端列表向服务器查询这个生物，拿到空结果，所以没名字、排在最后，骑上去也没有模型。
+
+修法：补上这 28 个生物，名字用法术名。模型编号按法术编号从 wago.tools 的坐骑表（Mount / MountXDisplay）里查，其中 2 个和客户端自带的 Creature.db2 对过，一致。28 个模型在 5.4.8 客户端的 CreatureDisplayInfo.dbc 里都有。其余字段照抄一个正常的坐骑生物（Obsidian Nightwing 62454），另外给缺数据的模型补了 creature_model_info。
+
+<details><summary>28 个坐骑（法术 → 生物 → 模型）</summary>
+
+| 法术 | 坐骑 | 生物 | 模型 |
+|---|---|---|---|
+| 133023 | Jade Pandaren Kite | 67437 | 42147 |
+| 134573 | Swift Windsteed | 68288 | 46729 |
+| 135416 | Grand Armored Gryphon | 68771 | 46929 |
+| 135418 | Grand Armored Wyvern | 68773 | 46930 |
+| 136163 | Grand Gryphon | 69067 | 47166 |
+| 136164 | Grand Wyvern | 69066 | 47165 |
+| 136400 | Armored Skyscreamer | 69158 | 47256 |
+| 136471 | Spawn of Horridon | 69204 | 47238 |
+| 136505 | Ghastly Charger | 69219 | 48014 |
+| 138423 | Cobalt Primordial Direhorn | 69829 | 47716 |
+| 138425 | Slate Primordial Direhorn | 69830 | 47715 |
+| 138424 | Amber Primordial Direhorn | 69832 | 47718 |
+| 138426 | Jade Primordial Direhorn | 69831 | 47717 |
+| 138640 | Bone-White Primal Raptor | 70024 | 47825 |
+| 138643 | Green Primal Raptor | 70027 | 47827 |
+| 139407 | Malevolent Gladiator's Cloud Serpent | 70280 | 47976 |
+| 139442 | Thundering Cobalt Cloud Serpent | 70300 | 47981 |
+| 139448 | Clutch of Ji-Kun | 70302 | 47983 |
+| 139595 | Armored Bloodwing | 70356 | 48020 |
+| 140249 | Golden Primal Direhorn | 70524 | 48100 |
+| 140250 | Crimson Primal Direhorn | 70525 | 48101 |
+| 142266 | Armored Red Dragonhawk | 71313 | 48815 |
+| 142478 | Armored Blue Dragonhawk | 71381 | 48816 |
+| 142641 | Brawler's Burly Mushan Beast | 71423 | 48858 |
+| 148428 | Ashhide Mushan Beast | 73689 | 51484 |
+| 148417 | Kor'kron Juggernaut | 73681 | 51485 |
+| 148618 | Tyrannical Gladiator's Cloud Serpent | 73778 | 51361 |
+| 148619 | Grievous Gladiator's Cloud Serpent | 73779 | 51360 |
+
+</details>
+
+- 文件：`sql-custom/2026_12_08_02_missing_mount_creatures.sql`（只新增行，没有改动现有数据，所以没有备份）
+- 已重启生效，2026-12-08 游戏里确认正常
+
+### 2.27 拖到动作条上的小动物，重新登录就没了
+
+玩家报告（12 月 8 日）：从小动物列表（宠物手册）把小动物拖到动作条上能用，但下线再上线，那个按钮就没了。
+
+原因：客户端把小动物放进动作条时，按钮类型是 0x50（小动物），内容是小动物的编号。服务器检查按钮的函数（`Player::IsActionButtonDataValid`）只认识法术、物品、宏、装备方案这几种，遇到 0x50 就报 `Unknown action type 80`，拒绝保存。客户端这一局里还显示着，所以看起来正常；重新登录时服务器按自己的记录发回动作条，那个按钮就没了。日志里能看到这条报错。
+
+修法：检查函数里放行 0x50（小动物）和 0x60（坐骑）两种类型，和宏按钮一样直接保存，由客户端自己解析。
+
+- 文件：`Entities/Player/Player.h`（新增 `ACTION_BUTTON_BATTLE_PET = 0x50`）、`Entities/Player/Player.cpp`，备份 `backup/Player.h.bak-20261208`、`backup/Player.cpp.bak-20261208`
+- 补丁 `patches/2026_12_08_01_battle_pet_action_button.patch`；已编译重启生效，2026-12-08 游戏里确认正常（以前拖上去的按钮服务器从来没存过，要重新拖一次）
+
+### 2.28 副本里一半的脚本按错了难度在跑
+
+玩家报告（12 月 10 日）：剃刀沼泽门口的两个结界守卫（Death's Head Ward Keeper）杀掉以后，结界不消失，里面的野猪 Agathelos the Raging 打不到（见[《卡利姆多》3.9](/Build-a-MoP-Server-5-Kalimdor/#39-剃刀沼泽交任务的人不在副本里结界打不开)）。
+
+原因：数据库里的 NPC 脚本（SmartAI）可以标"只在某个难度生效"，这些标记沿用 3.3.5 的编号：0 = 普通 5 人 / 10 人普通，1 = 英雄 / 25 人普通，2 = 10 人英雄，3 = 25 人英雄。MoP 的难度编号不一样：普通 5 人本是 1，英雄是 2，10 人普通是 3……核心直接拿 MoP 编号去对旧标记，整体错开了一位。结果：
+
+- 标了"仅普通"的脚本，在普通 5 人本里不加载。剃刀沼泽的守卫死时本该通知副本开结界，这一步就没有了，启动日志里写着 `Entry 4625 has events but no events added to list because of instance flags`。
+- 巫妖王 5 人本更糟：它们的脚本都是"普通 / 英雄"成对写的，普通难度下反而加载了英雄那一套。
+- 受影响的大约 650 种副本 NPC，遍布哀嚎洞穴、奥达曼、祖尔法拉克这些练级副本和巫妖王副本、团本。经典 40 人团本用的难度编号是 0，碰巧是对的；Cata 和 MoP 的新副本没有用这种标记，不受影响。
+
+修法：判断前先把 MoP 难度换算回旧编号（`SmartScript.cpp` 里新加的 `LegacySmartDifficultyIndex`）：普通 5 人、10 人普通、40 人、弹性 → 0；英雄 5 人、25 人普通、随机团、挑战 → 1；10 人英雄 → 2；25 人英雄 → 3。重启后启动日志里这类"因为难度标记没加载"的报错全部消失。
+
+顺手把剃刀沼泽的副本脚本（`instance_razorfen_kraul.cpp`）改成会保存"已经死了几个守卫"。原来这个计数只在内存里，服务器一重启就归零，已经死掉的守卫不会再死一次，结界就永远打不开了。
+
+- 文件：`game/AI/SmartScripts/SmartScript.cpp`、`scripts/Kalimdor/RazorfenKraul/instance_razorfen_kraul.cpp`，备份 `backup/SmartScript.cpp.bak-20261210`、`backup/instance_razorfen_kraul.cpp.bak-20261210`；补丁 `patches/2026_12_10_01_sai_difficulty_rfk_ward.patch`；回滚镜像 `skyfire548:pre-saidiff-20261210`
+- 已编译重启生效。剃刀沼泽在游戏里确认：结界打开，Agathelos 打掉了。其他副本没有逐个试过
