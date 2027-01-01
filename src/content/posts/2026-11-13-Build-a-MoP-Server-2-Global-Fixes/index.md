@@ -1790,7 +1790,7 @@ Nolan 的任务之前已经全部直接写成完成，所以他只需要能过�
 
 | 等级 | 地点 | NPC | 隐身 | 侦测（`spell_area`） | 什么时候看得见 |
 |---|---|---|---|---|---|
-| 34 | 西瘟疫之地 Writhing Haunt（3197） | Thurman Grant（45165），6 个任务 | 49414，7 号 | 49416 | 接了 27172 The Writhing Haunt 起，一直可见 |
+| 34 | 西瘟疫之地 Chillwind 营地（3197；当时误记成 Writhing Haunt，12 月 14 日更正，见[《东部王国》11.3](/Build-a-MoP-Server-4-Eastern-Kingdoms/#113-combat-training交任务的人站错了地方)） | Thurman Grant（45165），6 个任务 | 49414，7 号 | 49416 | 接了 27172 The Writhing Haunt 起，一直可见 |
 | 39 | 东瘟疫之地 Thondroril River（2619） | Gidwin Goldbraids（45428） | 80852，18 号 | 88957 | 接 27367 起，到交完 27368 Just Encased |
 | 39 | 东瘟疫之地 Death's Step（5446） | Tarenar Sunstrike（45429） | 83305，19 号 | 88958 | 接 27370 起，到交完 27381 Traveling Companions |
 | 39 | 圣光之愿礼拜堂（2268） | Rimblat Earthshatter（16134） | 80852，18 号 | 88957 | 一直可见（他的任务没有前置，也查不到引过去的任务；那里没有别的 18 号隐身生物） |
@@ -2797,3 +2797,37 @@ guid 范围：生物 9202215–9207893，物体 9200539–9201619；每个区的
 
 - 文件：`game/AI/SmartScripts/SmartScript.cpp`、`scripts/Kalimdor/RazorfenKraul/instance_razorfen_kraul.cpp`，备份 `backup/SmartScript.cpp.bak-20261210`、`backup/instance_razorfen_kraul.cpp.bak-20261210`；补丁 `patches/2026_12_10_01_sai_difficulty_rfk_ward.patch`；回滚镜像 `skyfire548:pre-saidiff-20261210`
 - 已编译重启生效。剃刀沼泽在游戏里确认：结界打开，Agathelos 打掉了。其他副本没有逐个试过
+
+### 2.29 两拨敌对 NPC 面对面站着不打：全服一千多处
+
+玩家报告（12 月 14 日）：游戏里很多地方，本该互相攻击的两拨 NPC 都只是站着，面对面不动。
+
+**先全局查了一遍。** 新写了一个只读脚本（`tools/npc_fight_audit.py`）：把全库的 NPC 刷新点按位置分格，找出 8 码以内、阵营互相敌对的两两组合，再按核心里"NPC 能不能主动攻击另一个 NPC"的判断条件（阵营反应、免疫 NPC 标志、平民标志、不可选中、侦测距离、高度差等）逐对判断为什么不打，最后把相邻的合成一个"场景"。去掉了尸体、睡着或冻住的摆设、隐形触发器和小动物。第二个脚本（`tools/npc_fight_tdb.py`）把每个场景和 TrinityCore 4.4.2 对照。结果在 `audit/npc_fight_20261214.json`、`_tdb.json`，可读清单 `audit/npc_fight_20261214.tsv`。
+
+| 区域 | 按规则本该开打的场景 | 其中全员静止 | 被标志挡住的场景 |
+|---|---:|---:|---:|
+| 卡利姆多 | 287 | 279 | 35 |
+| 诺森德 | 238 | 110 | 119 |
+| 潘达利亚 | 146 | 144 | 33 |
+| 深岩之洲 | 137 | 126 | 19 |
+| 东部王国 | 99 | 84 | 11 |
+| 外域 | 59 | 19 | 15 |
+| 各起始区（失落群岛、吉尔尼斯、血色领地、迷踪岛） | 76 | 49 | 13 |
+| 其他 / 副本 | 22 | 18 | 7 |
+| **合计** | **1064 个场景，约 5600 个 NPC** | **829** | **252** |
+
+抽查过的几处都对得上：莫高雷的 Bristleback Invader 和 Fledgling Brave、西部荒野哨兵岭的守卫和河爪豺狼人、灰谷 Raynewood 的 Warsong Vanguard 和哨兵、石爪山风剪峭壁的侏儒和地精。TrinityCore 对这些场景也只有普通的战斗技能，没有专门让它们开打的脚本。（石爪山 Grimtotem 和 Krom'gar 那一处之前单独做过"假打"，见[《卡利姆多》4.5](/Build-a-MoP-Server-5-Kalimdor/#45-grimtotem-supremacy武器箱扔出去不计数牛头人和部落兵面对面不打)。）
+
+**原因在核心。** NPC 发现敌人靠的是"有单位移动到附近时，通知周围的 NPC 看一眼"。用法术召唤、脚本刷出的 NPC 加进地图时会走 `Map::AddToMap`，顺带做一次这样的通知；但数据库里的固定刷新点是加载地图格子时成批放进去的（`ObjectGridLoader`），绕过了这一步。所以两个都站着不动的敌对 NPC 永远不会发现对方，只有其中一方走动（巡逻、随机游荡）或者死了重生，才会开打。
+
+**修法**（用户选的是改核心、一次修全服，而不是逐个场景写脚本）：
+
+1. **刷出来时看一圈。** 数据库刷新的 NPC 加进世界或重生后 1.5–3 秒，在 30 码内找一遍敌对的 NPC，双方各自走一次正常的"发现敌人"判断，满足条件就开打。只在野外生效；副本、召唤物、宠物、带对话 / 任务 / 商店等功能的 NPC、平民都不参与，免得任务 NPC 被卷进战斗。
+2. **NPC 互殴保底 70% 血量。** 如果只做第 1 步，开服后两边会互相打死，满地尸体，还会反复重生再打。所以加了一条：双方都是数据库刷新的 NPC、在野外、没有玩家（或玩家的宠物、载具）参与时，挨打的一方最多掉到 70% 血。这样场景会一直打下去，接近正式服的样子。一旦有玩家打了其中一个，它的伤害就恢复正常，能被打死，旁边的友方 NPC 也能帮着打死它。秒杀类法术不受这条限制。保底比例写成了配置项 `Creature.AmbientFight.HealthFloorPct`（默认 70，设 0 关闭，改了要重启）。
+
+被标志挡住的 252 个场景（带"免疫 NPC"标志、不可选中等）没有动：这些标志来自正式服抓包，多半本来就是不打的摆设，比如尸体旁的士兵、酒吧里的客人。
+
+已知风险：如果某个剧情或护送需要一个数据库刷新的 NPC 打死另一个，而当时玩家不在任何一方的仇恨列表里，就会卡在 70% 打不死。遇到"NPC 打不死、剧情卡住"可以先往这里想，必要时用上面的配置项临时关掉。
+
+- 文件：`game/Entities/Creature/Creature.h`、`Creature.cpp`（`ScheduleAmbientHostileScan` / `AmbientHostileScan`）、`game/Entities/Unit/UnitCombat.cpp`（`DealDamage` 开头的 `IsAmbientNpcFightDamage`）；备份 `backup/*.bak-20261214-ambient`；补丁 `patches/2026_12_14_01_ambient_npc_fight.patch`（生成工具 `tools/patch_ambient_fight.py`）；回滚镜像 `skyfire548:pre-ambient-20261214`
+- 已编译重启生效（重启时没人在线）。还没在游戏里看过这些场景

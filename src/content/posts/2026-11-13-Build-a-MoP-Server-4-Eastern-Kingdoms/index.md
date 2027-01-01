@@ -7,7 +7,7 @@ tags:
   - "私服"
   - "魔兽世界"
   - "Docker"
-description: "熊猫人服务器东部王国的任务修复：西部荒野、赤脊山、暮色森林、荆棘谷、洛克莫丹、暴风城、东瘟疫之地、湿地、阿拉希高地、辛特兰。"
+description: "熊猫人服务器东部王国的任务修复：西部荒野、赤脊山、暮色森林、荆棘谷、洛克莫丹、暴风城、东瘟疫之地、湿地、阿拉希高地、辛特兰、西瘟疫之地。"
 ---
 
 这是《建造自己的魔兽世界（熊猫人之谜）》系列的第四篇。
@@ -426,3 +426,118 @@ Huldar 原来没有 AI，已经刷出来的 Huldar 换不上新脚本，11 月 1
 ### 10.7 任务完成度
 
 做完以后对了一遍 Evan 的任务记录：辛特兰 39 个有任务给予者的联盟任务全部交了，日志里没有剩下的。没做的都不是漏了：要么是部落任务（Revantusk 村、Eliza Darkgrin、Darkcleric Marnal 几条线），要么是大地变迁以前的旧任务，现在没有任务给予者，谁也接不到（Rhapsody、Witherbark Cages / Thadius Grimshade、Featherbeard、Troll Necklace Bounty 等）。
+
+## 第十一章　西瘟疫之地
+
+西瘟疫之地在 11 月 13 日的审计批次里修过一部分（见[《全局修复》1.16](/Build-a-MoP-Server-2-Global-Fixes/#116-批次十二3039-级第二部分)）。12 月 14 日 Kiv 从 Chillwind 营地一路做到安多哈尔，又报了 6 个问题，修好以后都已在游戏里确认；12 月 15 日修了 Menders' Stead 的一个（11.9），也已确认。
+
+### 11.1 Those That Couldn't Let Go：香炉对魂魄没有反应
+
+27168 Those That Couldn't Let Go 要在 Sorrow Hill 用 Holy Thurible（60861）熏 12 个 Withdrawn Soul（45166），"反应不好的就杀掉"。Kiv 说魂魄是绿名，用了香炉既打不了也没反应。
+
+香炉施放的 84375 只是一个空效果，核心里没有处理它的代码，TrinityCore 4.4.2 里也没有。魂魄是友好阵营（35），没有任何 AI，所以绿名、打不了，被熏了也什么都不会发生。
+
+修复（`sql-custom/2026_12_14_01_those_that_couldnt_let_go.sql`，备份 `backup/withdrawn_soul_20261214.tsv`），照任务描述补上：
+
+- 香炉只能对 Withdrawn Soul 使用；
+- 魂魄被熏到后随机两种反应：一半几率"闻到圣香、得到安息"，直接给玩家计 1 个，2 秒后消失；另一半喊一句话，变成敌对（阵营 14）攻击玩家，打死也算 1 个；
+- 每个魂魄只反应一次，变敌对的脱战后恢复原来的阵营；战斗中会放参考库里的 Spirit Burst。
+
+一个教训：脚本改完是热加载的，但当时 Kiv 就站在 Sorrow Hill，那里已经生成的魂魄还挂着旧的（空的）AI。按理说离开足够远、等格子卸载（5 分钟）以后魂魄会重新生成，但 Kiv 小退等待、离开再回来都没用，最后还是重启服务器才生效。以后给已经刷在地上的 NPC 换脚本，直接安排重启。
+
+### 11.2 Zen'Kiki and the Cultists：10 个笼子只有 3 个计数
+
+26955 Zen'Kiki and the Cultists 要在 Malicia 营地打开笼子放出 4 只 Captive Plaguebear（44902）。Kiv 开了笼子、熊也放出来了，就是不计数。
+
+这个任务 11 月 13 日修过（见[《全局修复》1.16](/Build-a-MoP-Server-2-Global-Fixes/#116-批次十二3039-级第二部分)）：给 Cultist Cage 挂了"打开就计数、熊离开"的脚本。但营地里一共有 10 个笼子，每个笼子都关着一只熊，当时只给其中 3 个（205155、205160、207428）加了脚本，另外 7 个打开后不计数。那次修复后也没在游戏里测过。
+
+修复（`sql-custom/2026_12_14_02_zenkiki_all_cages.sql`，备份 `backup/zenkiki_cages_20261214.tsv`）：剩下 7 个笼子（205156–205159、207427、207429、207430）补上同样的脚本和条件（任务进行中才计数）。物体已经生成，热加载换不掉脚本，经用户同意重启了一次。
+
+### 11.3 Combat Training：交任务的人站错了地方
+
+27174 Combat Training 的目标做完了，任务地图上标了交任务的位置，但那里一个人都没有。
+
+交任务的是 Thurman Grant（45165）。27172 The Writhing Haunt、27173 This Is Our Army 和这个任务的文本都说他在 Writhing Haunt（一个废弃农场），地图标记也在农场（1524,-1914）；但我们的数据库和 TrinityCore 4.4.2 都只在 Chillwind 营地（955,-1420）有他一个刷新点。他身上还挂着任务隐身（49414）。11 月 22 日的隐身审计（[《全局修复》2.15](/Build-a-MoP-Server-2-Global-Fixes/#215-看不见的-npc-和用不了的任务物品全库审计2039-级)）给了区域 3197 的侦测，表里把 3197 写成了 Writhing Haunt，其实那是 Chillwind 营地。结果 Kiv 在营地接到了 27173、27174，地图却指向空无一人的农场。
+
+修复（`sql-custom/2026_12_14_03_thurman_grant_writhing_haunt.sql`，备份 `backup/thurman_grant_20261214.tsv`）：把这个刷新点挪到农场的任务标记处，面向 Gory；侦测光环改成在农场所在的区域 202 给。那里是空地，没有建筑模型，高度按地形取。`spell_area` 这张表热加载有内存问题，所以经用户同意重启了一次。
+
+这样挪有个副作用：营地那边的 27167 A Mighty Hunger 也是 Thurman 发和交的，见 11.5。
+
+### 11.4 Brother Against Brother：安多哈尔没有 Forsaken Trooper
+
+27202 Brother Against Brother 要在安多哈尔杀 20 个 Forsaken Trooper，Kiv 一个都没看到。
+
+任务计数用的是 45240，算数的是 45241、45242、45243 三种 Trooper（三种外形）。这三种在我们的库和 TrinityCore 4.4.2 里都没有刷新点，模板也是占位数据：友好阵营，伤害为 0。库里其他叫 Forsaken Trooper 的怪全在银松森林。
+
+修复（`sql-custom/2026_12_14_04_andorhal_forsaken_troopers.sql`，guid 9208024–9208058，备份 `backup/andorhal_troopers_tmpl_20261214.tsv`）：
+
+- 三个模板改成亡灵阵营（2213），近战数值照抄同级（39–40 级）的 Andorhal Deathguard（44447）；
+- 原版坐标找不到，按任务文本"它们成群出没"，在安多哈尔 18 个 Deathguard 两侧 3 码各放一个，三种外形轮换，一共 35 个，2 分钟重刷。每个点都用地形高度加碰撞数据核对过（`tools/gen_andorhal_troopers.py`，结果 `audit/andorhal_troopers_20261214.tsv`），有一个点和 Deathguard 的高度差超过 1.5 码，放弃了。
+
+站位是推出来的，打起来比原版密一点，几乎每个 Deathguard 都带两个 Trooper。重启后 Kiv 杀够了 20 个。
+
+### 11.5 Thurman Grant 其实有三个站位
+
+27202 的目标做完以后，Kiv 又找不到交任务的人。这次地图标在安多哈尔北边的农民营地（1382,-1309），Benjamin Henderson 那几个农民旁边。
+
+把 Thurman 发和交的任务、各自的地图标记都列出来，他在这条线里一共出现在三个地方：
+
+| 地点 | 任务 |
+|---|---|
+| Chillwind 营地（968,-1388） | 27167 A Mighty Hunger |
+| Writhing Haunt 农场（1524,-1914） | 27172 The Writhing Haunt → 27173 → 27174 |
+| 安多哈尔农民营地（1382,-1309） | 27202 Brother Against Brother，还发 27233 The Menders' Stead |
+
+库里只有一个刷新点，11.3 又把它从营地挪去了农场，所以安多哈尔从来没有他，营地现在也没有了：还没做 A Mighty Hunger 的人会在营地找不到人。Kiv 已经做过，没受影响。
+
+修复（`sql-custom/2026_12_14_06_thurman_grant_three_spots.sql`）：
+
+- 营地补回一个（guid 9208059），单独的 `creature_addon` 不带隐身光环，所有人都看得见；
+- 安多哈尔农民营地新加一个（guid 9208060），保留隐身，接了 27202 以后在安多哈尔（区域 193）给侦测光环；空地，高度按地形；
+- 农场那个维持 11.3 的设置。
+
+重启后 Kiv 在安多哈尔交了任务。营地那个还没有新角色验证过。
+
+### 11.6 The Endless Flow：手榴弹没东西可炸
+
+27161 The Endless Flow（联盟，部落版 26922）要用手榴弹炸掉一个 Scourge Bone Animus，再炸死 5 个 Stickbone Berserker。Kiv 炸掉了 Animus（这部分 11 月 13 日修过），但在附近炸了一圈，骷髅一个都没计数。
+
+Stickbone Berserker（44329）在我们的库和 TrinityCore 4.4.2 里都没有刷新点，模板也是占位数据（友好阵营、没有伤害）。任务文本说安多哈尔北边塔楼里的 Animus 会"不断喷出"这些骷髅。启动日志里有一条提示，说法术 82861 是召唤 44329 的，原版应该就是 Animus 用这个法术召唤骷髅，但库里没有任何东西施放它。
+
+修复（`sql-custom/2026_12_14_05_endless_flow_skeletons.sql`，备份 `backup/endless_flow_20261214.tsv`）：
+
+- 骷髅模板改成天灾阵营（974），近战数值照抄同区的 Desiccated Spearman（44316），保留原来的 0.3 倍血量（任务里说它们是"一群弱鸡"）；出生后在附近 6 码内走动；
+- 两个 Animus（都在塔楼里面，脚下是塔内地板）每 15–20 秒原地召唤一只骷髅。骷髅离开战斗 60 秒后消失，所以不会越堆越多；
+- 手榴弹的伤害效果本来就对范围内的敌人生效，炸死骷髅就正常计数。
+
+重启后 Kiv 完成了任务。
+
+### 11.7 Aradne：塔顶没有人
+
+27204 Aradne 要杀"安多哈尔西边塔顶上"的瓦格里 Aradne（45235），Kiv 找不到她。
+
+她在我们的库和 TrinityCore 4.4.2 里都没有刷新点，我们的模板还是占位数据。参考库里的模板是亡灵阵营（68）、40 级精英、7 倍血量，但没有刷新点，也没有战斗脚本。
+
+修复（`sql-custom/2026_12_14_07_aradne.sql`，guid 9208061，备份 `backup/aradne_20261214.tsv`）：
+
+- 模板按参考库改：阵营 68、精英、7 倍血量；参考库没有伤害数值，近战用 Andorhal Deathguard 的 1.5 倍；战斗中放小瓦格里的 Spectre Blast（85536）；
+- 刷在任务标记处那座塔的塔顶，5 分钟重刷。塔顶有好几层碰撞面，用服务器的导航网格（`tools/navpath`）从 Thassarian 那里找路，能沿塔里的楼梯一直走到 (1300,-1320.5,99.9)，就放在这个点上，近战也打得到。
+
+重启后 Kiv 上塔打掉了她，交了任务。
+
+### 11.8 Go Fletch!：不是 bug
+
+27166 Go Fletch! 要 9 根 Brownfeather Quill。Kiv 一开始去打天上盘旋的 Brownfeather Hawk，远程一直提示超出范围。这些鹰飞在离地 70–100 码的高处，只是装饰，身上也没有掉落；羽毛是营地北边田野里地上的 25 个可拾取物体（205246），都贴着地面，只有接了任务才能捡。之前 Eve 已经这样做完过这个任务。什么都没改。
+
+### 11.9 I Ain't Sayin' You a Gourd-Digger...：作物里钻出来的怪是绿名
+
+26956 I Ain't Sayin' You a Gourd-Digger...（Menders' Stead 的 Selyria Groenveld）要在 Dalson's Farm 清掉 6 棵 Bad Corn、4 个 Rotten Apple 和 3 个 Unhealthy-Looking Pumpkin。Kiv 一开始在农场里什么都没找到：这三种作物（205054/205053/205052，共 24 个，和 TrinityCore 4.4.2 一致）是"点一下就施法"的物体，不像普通任务物品那样闪光，长得也和旁边的好庄稼差不多，要自己一个个认。这部分是原版设计，没改。
+
+找到一个烂苹果点下去以后，钻出来一只绿名的亡灵 Pome Wraith，打不了，任务也不计数。点作物会召唤 Corn Stalker（44489）、Pome Wraith（44488）、Thrashing Pumpkin（44487），任务目标就是杀死这三种怪。可我们库里它们还是占位数据：友好阵营（35）、1 级、没有伤害、没有 AI。
+
+修复（`sql-custom/2026_12_15_01_gourd_digger_summons.sql`，备份 `backup/gourd_digger_summons_20261215.tsv`）：
+
+- 三个模板按参考库改成 36–37 级、敌对阵营（21）；参考库没有伤害数值，近战照抄同区同等级的 Hulking Plaguebear（44482）；
+- 加上参考库的战斗脚本：南瓜放 Foul Juice（85733），苹果放 Rotten to the Core（85737），玉米放 Popping Corn（85729）。
+
+热加载生效，没有重启。Kiv 随后在游戏里确认能打、也计数了。
