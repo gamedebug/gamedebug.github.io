@@ -293,8 +293,8 @@ description: "熊猫人服务器的全局修复：写审计脚本扫全库任务
 | 27680 | Archaedas, The Ancient Stone Watcher | 35 | Uldaman | 交任务方不存在：High Examiner Tae'thelan Bloodwatcher |
 | 25365 | Woodpaw Investigation | 36 | Feralas | 交任务方不存在：Woodpaw Battle Map |
 | 25387 | To Camp Mojache | 36 | Feralas | 交任务方不存在：Chief Spirithorn |
-| 26957 | The Long Trip Home | 36 | Western Plaguelands | 交任务方不存在：Del Gahrron |
-| 27017 | Memories from a Lost Past | 36 | Western Plaguelands | 交任务方不存在：Del Gahrron |
+| 26957 | The Long Trip Home | 36 | Western Plaguelands | 交任务方不存在：Del Gahrron（2027-01-02 已补上并解禁） |
+| 27017 | Memories from a Lost Past | 36 | Western Plaguelands | 交任务方不存在：Del Gahrron（2027-01-02 已补上并解禁） |
 | 26991 | Enemies Abroad | 37 | Scarlet Monastery | 交任务方不存在：Dark Ranger Velonara |
 | 25479 | To New Thalanaar | 38 | Feralas | 交任务方不存在：Caryssia Moonhunter |
 | 27130 | Saving Warpwood | 38 | Dire Maul | 交任务方不存在：Furgus Warpwood |
@@ -1311,7 +1311,7 @@ description: "熊猫人服务器的全局修复：写审计脚本扫全库任务
 | 26953 | Zen'Kiki, the Druid | 跟着 Zen'Kiki 杀染疫动物没有计数 | 四种染疫动物被接了任务的玩家打死时计数（Zen'Kiki 这个跟班没有重做） |
 | 26954 | A Different Approach | 染病的鹰（22 只）带免疫玩家标志 | 去掉标志，可以打了 |
 | 26955 | Zen'Kiki and the Cultists | 笼子打开没有反应 | 三个 Cultist Cage（门类物体，使用时同样会调用 `GossipHello`）挂物体 SAI：打开就计数，熊离开 |
-| 27001 | This Means WAR | 野马不是载具，"嘶鸣赶蜘蛛"做不出来 | 退一步：杀北脊蜘蛛计数 |
+| 27001 | This Means WAR | 野马不是载具，"嘶鸣赶蜘蛛"做不出来 | 退一步：杀北脊蜘蛛计数（2027-01-02 已改成骑马驱赶，见[《东部王国》11.10](/Build-a-MoP-Server-4-Eastern-Kingdoms/#1110-learning-the-ropes--this-means-war马不能骑)） |
 
 26938 Combat Training 是部落任务，没有动。
 

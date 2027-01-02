@@ -429,7 +429,7 @@ Huldar 原来没有 AI，已经刷出来的 Huldar 换不上新脚本，11 月 1
 
 ## 第十一章　西瘟疫之地
 
-西瘟疫之地在 11 月 13 日的审计批次里修过一部分（见[《全局修复》1.16](/Build-a-MoP-Server-2-Global-Fixes/#116-批次十二3039-级第二部分)）。12 月 14 日 Kiv 从 Chillwind 营地一路做到安多哈尔，又报了 6 个问题，修好以后都已在游戏里确认；12 月 15 日修了 Menders' Stead 的一个（11.9），也已确认。
+西瘟疫之地在 11 月 13 日的审计批次里修过一部分（见[《全局修复》1.16](/Build-a-MoP-Server-2-Global-Fixes/#116-批次十二3039-级第二部分)）。12 月 14 日 Kiv 从 Chillwind 营地一路做到安多哈尔，又报了 6 个问题，修好以后都已在游戏里确认；12 月 15 日修了 Menders' Stead 的一个（11.9），也已确认。2027 年 1 月 2 日做完剩下的 Northridge 伐木场、Hearthglen 和 Del Gahrron 几条线（11.10–11.12），全部确认。
 
 ### 11.1 Those That Couldn't Let Go：香炉对魂魄没有反应
 
@@ -541,6 +541,39 @@ Stickbone Berserker（44329）在我们的库和 TrinityCore 4.4.2 里都没有�
 - 加上参考库的战斗脚本：南瓜放 Foul Juice（85733），苹果放 Rotten to the Core（85737），玉米放 Popping Corn（85729）。
 
 热加载生效，没有重启。Kiv 随后在游戏里确认能打、也计数了。
+
+### 11.10 Learning the Ropes / This Means WAR：马不能骑
+
+27000 和 27001 都要在 Northridge 伐木场骑上 Hearthglen Mustang（44836），用 Whinny 对付 Northridge Spider（44284）。马在原地，但没有可点击标记，也没有骑乘配置，TrinityCore 4.4.2 里同样没有。之前 27001 用"杀蜘蛛也计数"代替过（见[《全局修复》](/Build-a-MoP-Server-2-Global-Fixes/)第一章）。
+
+修复（`sql-custom/2027_01_02_06_learning_the_ropes.sql`、`patches/2027_01_02_02_western_plaguelands_mustang.patch`，备份 `backup/learning_the_ropes_20270102.tsv`）：
+
+- 点马施放原版法术 83604，召出可骑的 44832，技能栏第一格是 Whinny（83605）。原版载具编号不明，借用死亡骑士新手村 Havenshire Stallion 的 123；
+- 27000：马前方 30 码内的蜘蛛逃跑，每只计 1 个；
+- 27001：蜘蛛跑向伐木场的新兵，到了才计数。原来"杀蜘蛛计数"的代替办法已去掉。
+
+2027-01-02 重启生效，玩家确认两个任务都能完成。
+
+### 11.11 It's About Time!：学员不接受挑战
+
+27156 要打败 7 个 Hearthglen Trainee（45162）。挑战选项（菜单 11943）在库里，但被隐藏，也没挂到学员身上，学员没有脚本。现在选择挑战后变敌对，剩 20% 血认输并计数，不会被打死。认输血量是自定的。文件 `sql-custom/2027_01_02_07_hearthglen_trainees_del_gahrron.sql`，备份 `backup/wpl_trainee_del_20270102.tsv`。
+
+2027-01-02 重启生效，玩家确认任务完成。
+
+### 11.12 The Long Trip Home / Memories from a Lost Past：Del Gahrron 一个不存在，一个看不见
+
+这两个任务（26957、27017）的 Del Gahrron 有两个，各有各的问题：
+
+- **Menders' Stead 的 44458** 没有刷新点，11 月 13 日审计时两个任务因此被禁用。参考库里也没有，按任务标记放在 (1859, -1761)，并解除禁用。文件和备份同 11.11；
+- **Hearthglen 的 44905** 负责发第一个任务，但带"任务隐身"光环 49414，没有任何东西给玩家对应的侦测光环，所以站在旁边也看不见。原版显形条件不明，改为进入 Hearthglen 就给侦测光环 49416（`sql-custom/2027_01_02_08_del_gahrron_visible.sql`，热加载）。
+
+第二处修了两次。第一次只加了 Hearthglen（区域 190），玩家说小地图上看到了感叹号，走到跟前又没了：他所在的主楼 Mardenholde Keep 是单独的区域 203，一进楼光环就被收走。把 203 也加上才好。以后给建筑里的 NPC 配区域光环，要查 `WMOAreaTable.dbc`，不能只看地面的区域。
+
+2027-01-02 生效，玩家确认两个任务都已交掉。
+
+### 11.13 任务完成度
+
+做完以后对了一遍 Kiv 的任务记录：西瘟疫之地交了 53 个任务。还能接但没做的只有两个同名的引路任务 The Battle for Andorhal（28505、28749），作用是把玩家引到安多哈尔。
 
 ## 第十二章　诅咒之地
 
