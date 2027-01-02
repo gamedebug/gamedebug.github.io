@@ -7,7 +7,7 @@ tags:
   - "私服"
   - "魔兽世界"
   - "Docker"
-description: "熊猫人服务器东部王国的任务修复：西部荒野、赤脊山、暮色森林、荆棘谷、洛克莫丹、暴风城、东瘟疫之地、湿地、阿拉希高地、辛特兰、西瘟疫之地。"
+description: "熊猫人服务器东部王国的任务修复：西部荒野、赤脊山、暮色森林、荆棘谷、洛克莫丹、暴风城、东瘟疫之地、湿地、阿拉希高地、辛特兰、西瘟疫之地、诅咒之地。"
 ---
 
 这是《建造自己的魔兽世界（熊猫人之谜）》系列的第四篇。
@@ -541,3 +541,72 @@ Stickbone Berserker（44329）在我们的库和 TrinityCore 4.4.2 里都没有�
 - 加上参考库的战斗脚本：南瓜放 Foul Juice（85733），苹果放 Rotten to the Core（85737），玉米放 Popping Corn（85729）。
 
 热加载生效，没有重启。Kiv 随后在游戏里确认能打、也计数了。
+
+## 第十二章　诅咒之地
+
+Kiv（联盟，90 级）从 2026 年 12 月 31 日到 2027 年 1 月 2 日做完了诅咒之地的主线，报了下面几个问题，修好以后都已在游戏里确认。部落那边对应的任务一起修了，还没有人测过。
+
+### 12.1 Curtail the Darktail：秃鹫看得到打不着，任务箭也没效果
+
+25709 Curtail the Darktail（守望堡的 Enohar Thunderbrew）要用 Enohar's Explosive Arrows 在碎裂海滩射杀 20 只 Darktail Bonepicker（42235）。玩家看到水边一堆秃鹫，走近了施法却提示距离太远。
+
+原因有两个：
+
+- 26 个刷新点里有 25 个在离地 36–95 码的空中（坐标和 TrinityCore 4.4.2 一致），模板的 InhabitType 却是 3（地面+水）。客户端把它们画在地上，服务器按空中的位置算距离；
+- 任务箭的法术 78838 只有一个空的 DUMMY 效果，服务器没有处理，射中了也没反应。
+
+修复（`sql-custom/2026_12_31_01_curtail_the_darktail.sql`、`patches/2026_12_31_01_explosive_arrow.patch`，备份 `backup/curtail_the_darktail_20261231.tsv`）：
+
+- InhabitType 改成 7，秃鹫真正飞在天上，用射程 150 码的任务箭射；
+- 给 78838 加脚本：按法术自带的数值 75，75% 射出"命中"箭（78834），箭到时击杀并正常计数；否则射出"未命中"箭（78836）。只能对这种秃鹫用。
+
+2026-12-31 重启生效，玩家随后在游戏里确认：秃鹫能射死，任务完成。
+
+### 12.2 The Amulet of Sevine / The Amulet of Grol：两个护符都拿不到
+
+诅咒之地召唤恶魔需要三个护符，其中两个拿不到（联盟 26168、26169，部落 25698、25699）。
+
+- **Sevine**：护符在友好鱼人 Salt-Flop（41265）手里，要靠对话拿。对话选项在库里（菜单 11479），但 OptionType 是 0，核心不显示；而且没有给护符（10754）的脚本。
+- **Grol**：点开沉船里的 Head of Grol（203230）应该召唤 Spirit of Grol（41267），打死它掉护符（10753）。召唤脚本缺失，这只怪也只是 1 级、友好、没有伤害的占位。
+
+修复（`sql-custom/2027_01_02_01_amulets_of_sevine_and_grol.sql`，备份 `backup/amulets_sevine_grol_20270102.tsv`）：
+
+- Salt-Flop 的选项改为可见，只在任务进行中显示，选择后给护符；
+- 打开 Head of Grol 时召唤 Spirit of Grol 并攻击玩家，附近已有一只时不重复召唤；阵营和技能取自 TrinityCore 4.4.2，等级（57）和伤害参照同地图的 Shahandana，并补上台词；
+- 头骨里的假货 Broken Amulet（56007）原来因掉率写成负数而从不出现，改为任务进行中必出。
+
+2027-01-02 已重启生效，玩家确认两个护符都能拿到。
+
+### 12.3 You Are Rakh'likh, Demon：从找尸块到最终 Boss，整条线断了四处
+
+联盟 26161 → 26162 → 26170 → 26171（部落 25687 → 25688 → 25700 → 25701）：
+
+- **Not Just Any Body**：三个 Dreadmaul Cache（203204–203206）都没有掉落编号，装头的那个没有刷新点；
+- **The Altar of Storms**：点祭坛（203196）后没有复活仪式，也没有计数；
+- **The Final Ritual**：交任务的 Loramus Thalipedes（7783）没有刷新点；
+- **You Are Rakh'likh, Demon**：传送 NPC Deathly Usher（8816）没有刷新点，Razelikh（41280）、Loramus（41279、41292）都是 1 级占位，没有脚本。
+
+修复（`sql-custom/2027_01_02_02_rakhlikh_chain_and_rockpool.sql`、`patches/2027_01_02_01_blasted_lands_rakhlikh_rockpool.patch`，备份 `backup/rakhlikh_chain_20270102.tsv`）：
+
+- 箱子掉落编号取自 TrinityCore 4.4.2，缺的箱子按任务标记坐标补上；
+- 祭坛仪式持续 60 秒，Shadowsworn Obstructor（41191）分批攻击尸体。这种怪在库里没有刷新点，用它是按名字和编号推断的；
+- 补上 Loramus（联盟、部落各一处）和高台北侧山脚的 Deathly Usher；
+- 重写高台战斗：Razelikh 剩 20% 血时附身 Loramus，Loramus the Defiled 剩 35% 血后只能用 Stone Knife of Sealing 封印。台词是原版文本，血量比例、等级和伤害是自定的；
+- The Final Ritual 改为先完成 The Altar of Storms 才能接；
+- 解除 2026-11-13 审计对 26162、26170、25688、25693、25700 的禁用（当时交任务的 NPC 不存在，`sql-custom/2027_01_02_05_rakhlikh_undisable.sql`）。
+
+2027-01-02 已重启生效，玩家确认整条线能做完。最后一战要从高台北侧山脚的 Deathly Usher 对话进入，直接飞上山顶不会开打。高台北坡的返回符文（陷阱 153360）因模型编号 1287 无效，第一次没有加载；改成不显示模型后，同一天第二次重启已正常加载，踩上去能不能传回山脚还没在游戏里试过。
+
+### 12.4 The Future of the Rockpool：箱子拖不动
+
+25707 要把 Abandoned Bloodwash Crate（41402）拖到 Forbidding Sea。箱子是载具（820），但接任务后没有东西让玩家拉上它，也没有完成判定。新脚本：接任务或点击箱子后开始拖，进入战斗会松手，再点继续；拖到离任务标记 100 码内完成；丢下 90 秒后箱子回原处。文件同 12.3。
+
+2027-01-02 已重启生效，玩家确认完成任务。
+
+### 12.5 秃鹫从天上掉下来
+
+Bonepicker Felfeeder（5983，69 只）全部刷在离地 20–114 码的空中，Tainted Screecher（42338，12 只中的 9 只）离地 5–13 码，模板的 InhabitType 却是 3（地面+水），玩家走近就看到它们往下掉。和 12.1 的 Darktail Bonepicker 是同一个原因，改成 7（可飞）。其他地图的同类问题见[《全局修复》2.30](/Build-a-MoP-Server-2-Global-Fixes/#230-该飞的怪从天上掉下来全服-87-种补上飞行标记)。文件 `sql-custom/2027_01_02_03_blasted_lands_flyers.sql`，备份 `backup/blasted_lands_flyers_20270102.tsv`。2027-01-02 热加载生效，玩家确认秃鹫正常飞行。
+
+### 12.6 任务完成度
+
+做完以后对了一遍 Kiv 的任务记录：诅咒之地交了 38 个任务。还能接但没做的有两条：Onward to the Blasted Lands（27919，悲伤沼泽的 Anchorite Avuun）→ A Closer Look（25715），以及由掉落物 Flawless Draenethyst Sphere（8244，掉率 0.01%）触发的 Kum'isha's Endeavors（25772）。其余没做的是引路任务、部落或其他职业的任务，以及大地变迁以前的旧任务，旧任务现在没有任务给予者，谁也接不到。

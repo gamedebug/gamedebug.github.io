@@ -384,11 +384,11 @@ description: "熊猫人服务器的全局修复：写审计脚本扫全库任务
 | 8775 | Target: Hive'Regal Spitfires | 54 | Silithus | 无交任务 NPC |
 | 8776 | Target: Hive'Regal Slavemakers | 54 | Silithus | 无交任务 NPC |
 | 8777 | Target: Hive'Regal Burrowers | 54 | Silithus | 无交任务 NPC |
-| 25688 | The Altar of Storms | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes |
-| 25693 | Enhancing the Stone | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes |
-| 25700 | Loramus Thalipedes Awaits | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes |
-| 26162 | The Altar of Storms | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes |
-| 26170 | The Final Ritual | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes |
+| 25688 | The Altar of Storms | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes（2027-01-02 已补上并解禁） |
+| 25693 | Enhancing the Stone | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes（2027-01-02 已补上并解禁） |
+| 25700 | Loramus Thalipedes Awaits | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes（2027-01-02 已补上并解禁） |
+| 26162 | The Altar of Storms | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes（2027-01-02 已补上并解禁） |
+| 26170 | The Final Ritual | 54 | Blasted Lands | 交任务方不存在：Loramus Thalipedes（2027-01-02 已补上并解禁） |
 | 28527 | Warchief's Command: Silithus! | 54 | Silithus | 交任务方不存在：Windcaller Proudhorn |
 | 28528 | Hero's Call: Silithus! | 54 | Silithus | 交任务方不存在：Windcaller Proudhorn |
 | 28856 | The Sands of Silithus | 54 | Silithus | 交任务方不存在：Windcaller Proudhorn |
@@ -2831,3 +2831,105 @@ guid 范围：生物 9202215–9207893，物体 9200539–9201619；每个区的
 
 - 文件：`game/Entities/Creature/Creature.h`、`Creature.cpp`（`ScheduleAmbientHostileScan` / `AmbientHostileScan`）、`game/Entities/Unit/UnitCombat.cpp`（`DealDamage` 开头的 `IsAmbientNpcFightDamage`）；备份 `backup/*.bak-20261214-ambient`；补丁 `patches/2026_12_14_01_ambient_npc_fight.patch`（生成工具 `tools/patch_ambient_fight.py`）；回滚镜像 `skyfire548:pre-ambient-20261214`
 - 已编译重启生效（重启时没人在线）。还没在游戏里看过这些场景
+
+### 2.30 该飞的怪从天上掉下来：全服 87 种补上飞行标记
+
+诅咒之地的秃鹫（见[《东部王国》12.5](/Build-a-MoP-Server-4-Eastern-Kingdoms/#125-秃鹫从天上掉下来)）查清后做了全服扫描（`tools/air_spawn_audit.py`）：刷新点离最近支撑面 5 码以上、模型是飞行类、模板 InhabitType 却不含 4（空中）的怪，共 87 种（按地图分计 89 条）、1045 个悬空刷新点。全部加上空中标记，原有的地面和水中标记保留。已有悬浮标记的 25 种和副本等特殊地图的 9 种没有动。
+
+文件 `sql-custom/2027_01_02_04_flyers_inhabittype.sql`，备份 `backup/flyers_inhabittype_20270102.tsv`。2027-01-02 已写入并热加载，未逐个验证。
+
+<details><summary>逐项清单</summary>
+
+| 地图 | 编号 | 名称 | 悬空数/总数 | 离地高度（码） |
+|---|---|---|---|---|
+| 深岩之洲 | 42523 | Stone Bat | 160/160 | 8–64 |
+| 东部王国 | 9600 | Parrot | 76/86 | 10–79 |
+| 卡利姆多 | 9600 | Parrot | 73/96 | 13–172 |
+| 卡利姆多 | 34640 | Barrens Vulture | 67/91 | 5–70 |
+| 失落群岛 | 36719 | Pterrordax Scavenger | 59/59 | 12–333 |
+| 东部王国 | 20725 | Bat | 55/155 | 5–71 |
+| 失落群岛 | 39039 | Gnomeregan Stealth Fighter | 47/47 | 47–189 |
+| 深岩之洲 | 42824 | Twilight Pyremaw | 27/37 | 12–194 |
+| 诺森德 | 28085 | Sapphire Hive Drone | 26/74 | 7–49 |
+| 潘达利亚 | 61747 | Jeweled Macaw | 23/23 | 6–44 |
+| 卡利姆多 | 62242 | Crested Owl | 22/23 | 7–199 |
+| 诺森德 | 28086 | Sapphire Hive Wasp | 18/69 | 6–37 |
+| 潘达利亚 | 61843 | Kun-Lai Corpsepicker | 18/31 | 19–66 |
+| 潘达利亚 | 66368 | Carrion Vulture | 18/57 | 15–30 |
+| 失落群岛 | 39169 | Lost Isles Mail Bird | 17/17 | 18–125 |
+| 东部王国 | 44184 | Loch Buzzard | 16/25 | 22–39 |
+| 东部王国 | 44628 | Golden Eagle | 16/37 | 6–42 |
+| 东部王国 | 2830 | Parched Buzzard | 14/14 | 5–23 |
+| 卡利姆多 | 34306 | Darkshore Wisp | 14/29 | 6–52 |
+| 潘达利亚 | 56751 | Emperor Tern | 14/43 | 6–26 |
+| 深岩之洲 | 49847 | Fungal Moth | 13/91 | 5–20 |
+| 卡利姆多 | 35446 | Cenarion Hippogryph | 12/15 | 5–26 |
+| 诺森德 | 25721 | Arcane Serpent | 12/15 | 7–43 |
+| 潘达利亚 | 70021 | Pterrorwing Skyscreamer | 12/12 | 47–101 |
+| 潘达利亚 | 67369 | Shieldwall Gryphon Rider | 12/12 | 42–102 |
+| 卡利姆多 | 34982 | Emerald Spirit | 10/10 | 17–49 |
+| 东部王国 | 66473 | Skyfire Gyrocopter | 8/8 | 116–166 |
+| 卡利姆多 | 47485 | Highperch Wind Rider | 8/30 | 18–91 |
+| 潘达利亚 | 56034 | Thieving Plainshawk | 8/18 | 16–97 |
+| 东部王国 | 2726 | Scorched Guardian | 7/8 | 19–27 |
+| 卡利姆多 | 34282 | Twilight Rider | 7/7 | 202–278 |
+| 卡利姆多 | 50003 | Tainted Moth | 7/34 | 5–11 |
+| 外域 | 20611 | Shimmerwing Moth | 7/13 | 15–40 |
+| 潘达利亚 | 66473 | Skyfire Gyrocopter | 7/7 | 129–136 |
+| 卡利姆多 | 37974 | Desolation Wind Rider | 6/6 | 19–55 |
+| 卡利姆多 | 37978 | Triumph War Gryphon | 6/6 | 14–42 |
+| 卡利姆多 | 40079 | Feralas Wisp | 6/18 | 5–33 |
+| 诺森德 | 28004 | Goretalon Roc | 6/26 | 16–26 |
+| 诺森德 | 24787 | Fjord Hawk Matriarch | 6/6 | 15–50 |
+| 东部王国 | 1109 | Fleshripper | 5/38 | 5–9 |
+| 卡利姆多 | 3277 | Witchwing Roguefeather | 5/19 | 7–16 |
+| 卡利姆多 | 3278 | Witchwing Slayer | 5/33 | 10–25 |
+| 深岩之洲 | 43971 | Stonescale Drake | 5/8 | 6–79 |
+| 潘达利亚 | 63838 | Gilded Moth | 5/6 | 6–12 |
+| 东部王国 | 29239 | Vigilant Gargoyle | 4/8 | 14–61 |
+| 东部王国 | 2831 | Giant Buzzard | 4/4 | 33–48 |
+| 卡利姆多 | 3276 | Witchwing Harpy | 4/19 | 8–13 |
+| 潘达利亚 | 67359 | Skyfire Gyrocopter X2 | 4/4 | 88–121 |
+| 卡利姆多 | 3280 | Witchwing Windcaller | 3/20 | 14–25 |
+| 外域 | 20127 | Tame Kaliri | 3/3 | 16–19 |
+| 外域 | 22380 | Ambient Minion of Terokk | 3/3 | 7–8 |
+| 深岩之洲 | 44189 | Twilight Pyremaw | 3/11 | 32–142 |
+| 潘达利亚 | 65629 | Upland Raven | 3/16 | 8–62 |
+| 潘达利亚 | 67676 | Sunreaver Dragonhawk | 3/4 | 15–20 |
+| 潘达利亚 | 59251 | Trenchwing Scavenger | 3/9 | 21–31 |
+| 东部王国 | 8276 | Soaring Razorbeak | 2/2 | 38–53 |
+| 东部王国 | 2829 | Starving Buzzard | 2/2 | 13–13 |
+| 卡利姆多 | 3681 | Wisp | 2/44 | 52–68 |
+| 卡利姆多 | 51712 | Ferndweller Wasp | 2/42 | 9–16 |
+| 外域 | 22122 | Cenarion Storm Crow | 2/2 | 15–15 |
+| 外域 | 18469 | Royal Teromoth | 2/38 | 11–13 |
+| 外域 | 18470 | Bonelasher | 2/48 | 17–23 |
+| 失落群岛 | 39037 | Flying Bomber | 2/3 | 12–12 |
+| 潘达利亚 | 66349 | Gurubashi Bat Rider | 2/2 | 56–78 |
+| 东部王国 | 41649 | Grove Wisp | 1/19 | 5–5 |
+| 卡利姆多 | 5314 | Phantim | 1/1 | 9–9 |
+| 卡利姆多 | 12498 | Dreamstalker | 1/1 | 11–11 |
+| 卡利姆多 | 41651 | Raven | 1/37 | 5–5 |
+| 卡利姆多 | 51726 | Greater Roc | 1/1 | 8–8 |
+| 外域 | 25160 | Madrigosa | 1/1 | 56–56 |
+| 外域 | 22268 | Leokk | 1/1 | 35–35 |
+| 外域 | 20932 | Nuramoc | 1/1 | 11–11 |
+| 外域 | 21497 | Blackscale | 1/1 | 40–40 |
+| 外域 | 22089 | Toshley Flying Machine | 1/1 | 23–23 |
+| 诺森德 | 28879 | Shalewing | 1/1 | 26–26 |
+| 诺森德 | 26231 | Saragosa | 1/1 | 500–500 |
+| DK新手区 | 28906 | Scourge Gryphon | 1/6 | 20–20 |
+| 深岩之洲 | 43641 | Aeosera | 1/1 | 97–97 |
+| 深岩之洲 | 44289 | Abyssion | 1/1 | 221–221 |
+| 深岩之洲 | 44148 | Stonescale Matriarch | 1/1 | 41–41 |
+| 潘达利亚 | 58236 | Sandy Petrel | 1/1 | 79–79 |
+| 潘达利亚 | 62420 | Whitefeather | 1/1 | 35–35 |
+| 潘达利亚 | 66970 | Violet Pandaren Phoenix | 1/1 | 16–16 |
+| 潘达利亚 | 66972 | Emerald Pandaren Phoenix | 1/1 | 20–20 |
+| 潘达利亚 | 57871 | War Serpent | 1/1 | 6–6 |
+| 潘达利亚 | 59351 | Emerald Fenfly | 1/10 | 6–6 |
+| 潘达利亚 | 66297 | Skyfire Gyrocopter | 1/1 | 132–132 |
+| 潘达利亚 | 73023 | Moori | 1/1 | 15–15 |
+| 潘达利亚 | 73542 | Ashwing Moth | 1/17 | 5–5 |
+
+</details>
